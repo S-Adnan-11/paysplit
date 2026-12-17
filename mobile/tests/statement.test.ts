@@ -26,3 +26,9 @@ test('escapes references, accounts for successful movements and keeps reversals 
   expect(() => documentHtml([{ ...row, currency: undefined }], 'Period')).toThrow()
   expect(uniqueRows([row, row])).toHaveLength(1)
 })
+test('escapes formula prefixes even when a spreadsheet would evaluate a number', () => {
+  const { csv } = csvFile('Date,Amount,Note\n2026-01-01,-12.50,=42\n2026-01-01,1,  @SUM(A1)')
+  expect(csv).toContain("'=42")
+  expect(csv).toContain("'  @SUM(A1)")
+  expect(csv).not.toContain("'-12.50")
+})

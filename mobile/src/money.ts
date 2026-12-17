@@ -15,7 +15,8 @@ export function decimal(n: number) {
 }
 export function naira(n?: number) {
   if (n === undefined || !Number.isSafeInteger(n)) return 'Unavailable'
-  return '₦' + decimal(n).replace(/\B(?=(\d{3})+\.)/g, ',')
+  const [whole, cents] = decimal(Math.abs(n)).split('.')
+  return (n < 0 ? '-₦' : '₦') + whole.replace(/\B(?=(\d{3})+$)/g, ',') + '.' + cents
 }
 export function instruction(input: string, method: 'fixed' | 'percentage') {
   const value = units(input, method)
@@ -36,4 +37,26 @@ export function validDate(s: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const date = new Date(s + 'T00:00:00Z')
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(s)
+}
+export function activityDate(raw: string) {
+  if (!validDate(raw) && !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(raw)) return
+  const date = new Date(raw)
+  if (!Number.isFinite(date.getTime()) || !validDate(raw.slice(0, 10))) return
+  const day = lagosDay(date)
+  const [year, month, number] = day.split('-')
+  const name = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ][Number(month) - 1]
+  return { group: name + ' ' + year, label: name.slice(0, 3) + ' ' + Number(number) + ', ' + year }
 }
