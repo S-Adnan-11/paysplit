@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { View } from 'react-native'
 import { object, Data, Failure, str, int, Path, rows, idOf } from './api'
-import { load, useRead, useSession } from './session'
+import { reconcile } from './guard'
+import { load, save, useRead, useSession } from './session'
 import { Btn, Field, T, Sheet, useAction, ErrorText, InputError, styles } from './ui'
 import { amount } from './salary'
 import { naira } from './money'
-import { allocation, eligible, label } from './ruleModel'
+import { allocation, eligible, label, list } from './ruleModel'
 import { Breakdown } from './results'
 
 type Review = { balance: number; wallet?: Data; rules: Data[]; amount?: number }
@@ -32,6 +33,30 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
       .then((x) => block(!!x))
       .catch(() => block(true))
   }, [id])
+  async function reconcileStatus() {
+    const key = 'unresolved.' + id
+    const marker = object(await load(key))
+    refresh()
+    await Promise.all([
+      call('/transactions?limit=5'),
+      call('/salary-account'),
+      call('/split-runs?limit=10'),
+      call('/wallets'),
+    ])
+    const ref = str(marker.reference)
+    if (!/^[a-zA-Z0-9_-]{1,96}$/.test(ref) || (marker.action !== 'move' && marker.action !== 'run'))
+      throw new Failure('pending')
+    const result = object(
+      await call(marker.action === 'move' ? `/transactions/${ref}` : `/split-runs/${ref}`),
+    )
+    if (reconcile({ action: marker.action, at: Number(marker.at), reference: ref }, result)) {
+      const latest = object(await load(key))
+      if (latest.at !== marker.at || latest.reference !== ref) throw new Failure('pending')
+      await save(key, null)
+      show(result)
+      block(false)
+    } else throw new Failure('pending')
+  }
   async function inspect() {
     const [kyc, salary, latest, source] = await Promise.all([
       call('/kyc/status'),
@@ -39,6 +64,8 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
       call('/split-runs?limit=100'),
       call(walletId ? `/wallets/${walletId}` : '/split-rules?status=active&limit=100'),
     ])
+    if (str(object(salary).currency) && object(salary).currency !== 'NGN')
+      throw new InputError('Review is available for NGN only.')
     if (!eligible(kyc, salary))
       throw new InputError('Confirm your identity and active salary account first.')
     if (rows(latest, 'runs').some((r) => ['processing', 'pending'].includes(str(r.status))))
@@ -104,9 +131,15 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
             Review transactions and contact support if the result is unclear. Further transfers are
             blocked on this device.
           </T>
-          <Btn kind="soft" title="Refresh activity" onPress={refresh} />
+          <Btn
+            kind="soft"
+            disabled={!online}
+            busy={work.busy}
+            title="Refresh activity"
+            onPress={() => work.run(reconcileStatus)}
+          />
           {runs.data !== undefined && (
-            <T>Latest run · {str(object(runs.data).status) || 'See History'}</T>
+            <T>Latest run · {str(list(runs.data, 'runs')[0]?.status) || 'See History'}</T>
           )}
         </>
       ) : outcome ? (

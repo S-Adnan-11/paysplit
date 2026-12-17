@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { Data, object, int, str, rows, idOf } from './api'
-import { instruction, decimal, naira } from './money'
+import { instruction, decimal, naira, units } from './money'
 export const draft = z
   .object({
     name: z.string().max(80),
@@ -71,6 +71,20 @@ export function matchingRule(rules: Data[], type: string, id: string) {
   return rules.find(
     (r) => r.destinationType === type && (type === 'wallet' ? r.walletId : r.beneficiaryId) === id,
   )
+}
+// Compare monthly instructions without rounding any rule to a settled amount.
+export function fitsSalary(monthly: number, rules: Data[], next: Data, editing?: string) {
+  const base = BigInt(monthly)
+  let requested = 0n
+  for (const r of [...rules.filter((r) => !editing || r.id !== editing), next]) {
+    if (r.status === 'paused') continue
+    if (r.status !== 'active' || typeof r.value !== 'number' || r.value <= 0) return false
+    if (r.method === 'fixed' && Number.isSafeInteger(r.value)) requested += BigInt(r.value) * 10000n
+    else if (r.method === 'percentage')
+      requested += BigInt(units(String(r.value), 'percentage')) * base
+    else return false
+  }
+  return requested <= base * 10000n
 }
 export function eligible(kyc: unknown, salary: unknown) {
   return object(kyc).status === 'approved' && object(salary).status === 'active'

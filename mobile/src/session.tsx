@@ -234,16 +234,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       live = false
       unsubscribe()
       listener.remove()
+      cache.clear()
     }
-  }, [leave])
+  }, [leave, cache])
   useEffect(() => {
     if (!session || !active) return
     const timer = setInterval(() => {
       if (session.expires <= Date.now()) void leave()
     }, 10000)
-    if (online) void call('/auth/me').catch(() => {})
+    if (online)
+      void cache
+        .fetchQuery({
+          queryKey: [session.id, '/auth/me'],
+          queryFn: ({ signal }) => call('/auth/me', { signal }),
+          staleTime: 0,
+          retry: false,
+        })
+        .catch(() => {})
     return () => clearInterval(timer)
-  }, [call, leave, session, online, active])
+  }, [call, leave, session, online, active, cache])
   const guards = useRef(new WeakMap<Session, Client['pay']>())
   const pay = useCallback<Client['pay']>(
     async (action, send) => {

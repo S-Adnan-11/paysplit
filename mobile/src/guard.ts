@@ -1,4 +1,20 @@
-import { Failure } from './api'
+import { Failure, idOf, object, str } from './api'
+
+export function settled(value: unknown) {
+  const row = object(value)
+  return (
+    ['success', 'failed', 'reversed', 'partial'].includes(str(row.status)) &&
+    (!Array.isArray(row.transactions) ||
+      row.transactions.every((t) =>
+        ['success', 'failed', 'reversed'].includes(str(object(t).status)),
+      ))
+  )
+}
+
+export function reconcile(marker: Marker, response: unknown) {
+  if (!marker.reference) return false
+  return marker.reference === idOf(response) && settled(response)
+}
 
 export type Marker = { action: 'move' | 'run'; at: number; reference?: string }
 type Port = {
@@ -22,7 +38,8 @@ export function paymentGuard(port: Port) {
       }
       try {
         const result = await send()
-        await port.write(null)
+        if (settled(result)) await port.write(null)
+        else await port.write({ ...marker, reference: idOf(result) })
         return result
       } catch (e) {
         if (e instanceof Failure && e.status >= 400 && e.status < 500 && e.status !== 408) {

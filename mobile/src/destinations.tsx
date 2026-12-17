@@ -337,7 +337,7 @@ function Form({
         : {
             categoryId,
             ...(id ? {} : { accountNumber, bankCode }),
-            narration: narration.trim() || undefined,
+            narration: narration.trim() || (id ? null : undefined),
           }
       const result = await call(id ? `${base}/${id}` : base, {
         method: id ? 'PATCH' : 'POST',
@@ -345,7 +345,7 @@ function Form({
       })
       finish(true)
       refresh()
-      if (rule) createRule(id || idOf(result))
+      if (rule) createRule(id || idOf(object(result)[wallet ? 'wallet' : 'beneficiary'] ?? result))
       else close()
     })
   }

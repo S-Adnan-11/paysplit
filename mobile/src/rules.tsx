@@ -12,6 +12,7 @@ import {
   label,
   list,
   matchingRule,
+  fitsSalary,
 } from './ruleModel'
 import {
   Btn,
@@ -189,7 +190,7 @@ export function RuleEditor({
   const [review, show] = useState<'save' | 'delete'>(),
     [saved, setSaved] = useState(false)
   const existing = list(rules.data, 'rules')
-  const previous = existing.find((r) => r.id === form.editing) ?? item
+  const previous = existing.find((r) => r.id === form.editing)
   const linked = matchingRule(existing, form.destinationType, form.destination)
   const update = (changes: Partial<Draft>) => {
     set((f) => ({ ...f, ...changes }))
@@ -220,14 +221,14 @@ export function RuleEditor({
         'Check the rule name, destination, priority and amount. Percentages must be between 0.01 and 100.',
       )
     }
+    if (rows(rules.data, 'rules').length >= 100)
+      throw new InputError('The complete rule list is unavailable. Refresh before saving.')
     const monthly = int(object(income.data).monthlyAmount)
     if (form.status === 'active' && monthly !== undefined) {
-      const other = existing.filter((r) => r.status === 'active' && r.id !== form.editing)
-      const fixed = other
-        .filter((r) => r.method === 'fixed')
-        .reduce((n, r) => n + BigInt(int(r.value) ?? 0), 0n)
-      if (fixed + BigInt(payload.method === 'fixed' ? payload.value : 0) > BigInt(monthly))
-        throw new InputError('Fixed allocations exceed your expected salary.')
+      if (!fitsSalary(monthly, existing, payload, form.editing))
+        throw new InputError(
+          'Check your monthly allocations. The total must fit your expected salary.',
+        )
     }
     return payload
   }

@@ -11,6 +11,7 @@ import { useSession, useRead, load, save } from './session'
 import { object, int, str, rows } from './api'
 import { Btn, T, Read, styles, ink, blue, Icon, muted, paper } from './ui'
 import { naira } from './money'
+import { list } from './ruleModel'
 import { Entries } from './activity'
 const snapshot = z.object({
   balance: z.number().int().optional(),
@@ -88,7 +89,7 @@ function Ring({
   )
 }
 function Flow({ data }: { data: unknown }) {
-  const buckets = rows(data, 'buckets')
+  const buckets = list(data, 'buckets')
   const scale = Math.max(
     1,
     ...buckets.flatMap((b) => [Math.abs(int(b.wallets) ?? 0), Math.abs(int(b.beneficiaries) ?? 0)]),
@@ -230,7 +231,11 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
               <Btn kind="link" title="View" onPress={() => router.push('/notifications')} />
             </View>
             {!online ? (
-              <T color="white">Offline · Showing your last available balance</T>
+              <T color="white">
+                {balance !== undefined || cached?.balance !== undefined
+                  ? 'Offline · Showing your last available balance'
+                  : 'Offline · No saved balance available'}
+              </T>
             ) : (
               <Read state={notices}>
                 {(x) => {
