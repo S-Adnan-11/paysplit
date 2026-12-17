@@ -448,11 +448,13 @@ export function Pick({
   )
 }
 export function Choices({
+  labels,
   accent = false,
   items,
   value,
   onChange,
 }: {
+  labels?: Record<string, string>
   accent?: boolean
   items: string[]
   value: string
@@ -489,7 +491,7 @@ export function Choices({
           ]}
         >
           <T center size={accent ? 16 : 14} color={i === value && accent ? 'white' : ink}>
-            {i.charAt(0).toUpperCase() + i.slice(1).replaceAll('_', ' ')}
+            {labels?.[i] ?? i.charAt(0).toUpperCase() + i.slice(1).replaceAll('_', ' ')}
           </T>
         </Pressable>
       ))}
