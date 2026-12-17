@@ -8,7 +8,12 @@ jest.mock('expo-router', () => ({ router: {} }))
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
 }))
-jest.mock('lucide-react-native', () => ({ Eye: () => null, EyeOff: () => null }))
+jest.mock('lucide-react-native', () => ({
+  Eye: () => null,
+  EyeOff: () => null,
+  ArrowLeft: () => null,
+  WifiOff: () => null,
+}))
 // Loading React Native's input and accessibility modules can be slow on a cold Windows worker.
 jest.setTimeout(60000)
 const mockSession = { online: true, enter: jest.fn(), notice: '' }
@@ -44,4 +49,18 @@ test('offline sign-in cannot dispatch', async () => {
   await render(<Auth />)
   await fireEvent.press(screen.getByRole('button', { name: 'Login' }))
   expect(send).not.toHaveBeenCalled()
+})
+test('pasted code is normalized and short codes cannot be sent', async () => {
+  send.mockResolvedValueOnce({})
+  await render(<Auth />)
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'qa@example.invalid')
+  await fireEvent.press(screen.getByText('Forgot password'))
+  await fireEvent.press(screen.getByText('Send code'))
+  const input = await screen.findByLabelText('Verification code')
+  await fireEvent.changeText(input, '00 12-3')
+  await fireEvent.press(screen.getByText('Verify'))
+  expect(await screen.findByText('Enter the six digits from your email.')).toBeTruthy()
+  expect(send).toHaveBeenCalledTimes(1)
+  await fireEvent.changeText(input, '00 12-34')
+  expect(screen.getByLabelText('Verification code').props.value).toBe('001234')
 })
