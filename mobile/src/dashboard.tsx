@@ -3,14 +3,14 @@ import { ScrollView, View, RefreshControl, Pressable, useWindowDimensions } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Bell, Eye, EyeOff, UserRound } from 'lucide-react-native'
+import { ClipboardList, ChevronRight, Bell, Eye, EyeOff, UserRound } from 'lucide-react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Svg, { Circle, Rect } from 'react-native-svg'
 import { z } from 'zod'
 import { useSession, useRead, load, save } from './session'
-import { object, int, str, rows } from './api'
-import { Btn, T, Read, styles, ink, blue, Icon, muted, paper } from './ui'
-import { naira } from './money'
+import { object, int, str, rows, query } from './api'
+import { Sheet, Dots, Empty, tone, Btn, T, Read, styles, ink, blue, Icon, muted, paper } from './ui'
+import { naira, lagosDay } from './money'
 import { list } from './ruleModel'
 import { Entries } from './activity'
 const snapshot = z.object({
@@ -37,12 +37,13 @@ function Ring({
     remainder !== undefined &&
     total > 0 &&
     Math.min(wallet, beneficiary, remainder) >= 0
-  const c = Math.PI * 164
+  const c = Math.PI * 180
   return (
     <View style={[styles.box, { borderWidth: 1, borderColor: '#eee' }]}>
       <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 210 }}>
         <Svg width={210} height={210} viewBox="0 0 210 210">
-          <Circle cx={105} cy={105} r={82} fill="none" stroke="#EDF0F2" strokeWidth={10} />
+          <Circle cx={105} cy={105} r={90} fill="none" stroke="#EDF0F2" strokeWidth={10} />
+          <Circle cx={105} cy={105} r={74} fill="white" stroke="#CDD3DB" strokeDasharray={[8, 6]} />
           {known &&
             [wallet, beneficiary].map((v, i) =>
               v ? (
@@ -50,7 +51,7 @@ function Ring({
                   key={i}
                   cx={105}
                   cy={105}
-                  r={82}
+                  r={90}
                   fill="none"
                   stroke={i ? ink : blue}
                   strokeWidth={10}
@@ -65,11 +66,16 @@ function Ring({
         </Svg>
         <View style={{ position: 'absolute', maxWidth: 140, gap: 6 }}>
           <T center size={12}>
-            Salary remainder
+            Spend Account Remainder
           </T>
           <T bold center size={20}>
             {hidden ? '••••' : naira(remainder)}
           </T>
+          {known && (
+            <T center size={11} color={muted}>
+              {Math.floor((100 * remainder) / total)}% left
+            </T>
+          )}
         </View>
       </View>
       <View style={styles.spread}>
@@ -89,26 +95,37 @@ function Ring({
   )
 }
 function Flow({ data }: { data: unknown }) {
-  const buckets = list(data, 'buckets')
+  const buckets = rows(data, 'buckets')
   const scale = Math.max(
     1,
     ...buckets.flatMap((b) => [Math.abs(int(b.wallets) ?? 0), Math.abs(int(b.beneficiaries) ?? 0)]),
   )
+  if (!buckets.length) return <Empty title="No cash flow yet" />
   return (
-    <ScrollView horizontal>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
       {buckets.map((b, i) => {
         const a = int(b.wallets),
           c = int(b.beneficiaries)
         return (
-          <View key={i} style={{ width: 108, alignItems: 'center', gap: 5 }}>
-            <Svg width={64} height={140}>
+          <View key={i} style={{ width: 92, alignItems: 'center', gap: 5 }}>
+            <Svg width={80} height={190}>
+              {[5, 50, 95, 140, 185].map((y) => (
+                <Rect
+                  key={y}
+                  x={0}
+                  y={y}
+                  width={80}
+                  height={1}
+                  fill={y === 95 ? '#8C9398' : '#EDEEEF'}
+                />
+              ))}
               {[a, c].map((n, j) =>
                 n === undefined ? null : (
                   <Rect
                     key={j}
-                    x={j * 30 + 6}
-                    y={70 - (Math.max(0, n) * 68) / scale}
-                    height={(Math.abs(n) * 68) / scale}
+                    x={j * 27 + 14}
+                    y={95 - (Math.max(0, n) * 89) / scale}
+                    height={(Math.abs(n) * 89) / scale}
                     width={23}
                     rx={5}
                     fill={j ? ink : blue}
@@ -124,18 +141,23 @@ function Flow({ data }: { data: unknown }) {
           </View>
         )
       })}
-      {!buckets.length && <T>No cash flow yet.</T>}
     </ScrollView>
   )
 }
-export default function Dashboard({ go }: { go: (n: number) => void }) {
+export default function Dashboard({ go }: { go: (n: number, start?: string) => void }) {
   const { id, online, refresh } = useSession(),
     safe = useSafeAreaInsets()
+  const [setupOpen, showSetup] = useState(false),
+    [days, selectDays] = useState(0),
+    [asOf, stamp] = useState(Date.now)
+  const range = days
+    ? { from: lagosDay(new Date(asOf - (days - 1) * 86400000)), to: lagosDay(new Date(asOf)) }
+    : undefined
   const me = useRead('/auth/me'),
     summary = useRead('/dashboard/summary'),
     salary = useRead('/salary-account'),
     notices = useRead('/notifications?limit=5'),
-    flow = useRead('/dashboard/cash-flow'),
+    flow = useRead(query('/dashboard/cash-flow', range)),
     recent = useRead('/transactions?limit=5'),
     setup = useRead('/setup/progress')
   const [mask, setMask] = useState(!online),
@@ -145,7 +167,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
   const width = useWindowDimensions().width - 52
   const stats = object(summary.data),
     account = object(salary.data),
-    user = object(object(me.data).user)
+    user = object(object(me.data).user ?? me.data)
   const balance = int(account.balance) ?? int(stats.balance),
     wallets = int(stats.walletsTotal)
   const key = 'summary.' + id,
@@ -179,9 +201,19 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
       live = false
     }
   }, [key, at, balance, wallets])
-  const amounts = [balance ?? cached?.balance, wallets ?? cached?.wallets]
+  const amounts = [
+    balance ?? (!online ? cached?.balance : undefined),
+    wallets ?? (!online ? cached?.wallets : undefined),
+  ]
   const percent = int(object(object(setup.data).progress).percent)
   const partition = object(stats.partition)
+  const checklist = list(object(setup.data).setupChecklist, 'steps')
+  const actions = [
+    { label: 'Salary income source', next: () => router.push('/income') },
+    { label: 'Create a wallet', next: () => go(2, 'wallet') },
+    { label: 'Add a beneficiary', next: () => go(2, 'beneficiary') },
+    { label: 'Set a split rule', next: () => go(3, 'rule') },
+  ]
   return (
     <View style={styles.page}>
       <StatusBar style="light" />
@@ -193,7 +225,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
           colors={['#050505', '#10181C', '#082738']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0.7, y: 1 }}
-          style={{ paddingTop: safe.top + 12, paddingHorizontal: 16, paddingBottom: 110, gap: 28 }}
+          style={{ paddingTop: safe.top + 12, paddingHorizontal: 16, paddingBottom: 122, gap: 42 }}
         >
           <View style={styles.row}>
             <Pressable
@@ -225,10 +257,26 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
               )}
             </Icon>
           </View>
-          <View style={{ backgroundColor: '#0007', borderRadius: 12, padding: 14, gap: 6 }}>
+          <View
+            style={{
+              backgroundColor: '#000A',
+              borderRadius: 12,
+              paddingHorizontal: 10,
+              paddingBottom: 12,
+              gap: 2,
+              marginHorizontal: 16,
+              minHeight: 94,
+            }}
+          >
             <View style={styles.spread}>
               <T color="white">Notification</T>
-              <Btn kind="link" title="View" onPress={() => router.push('/notifications')} />
+              <Pressable
+                accessibilityRole="button"
+                style={styles.icon}
+                onPress={() => router.push('/notifications')}
+              >
+                <T color={blue}>View ›</T>
+              </Pressable>
             </View>
             {!online ? (
               <T color="white">
@@ -262,7 +310,20 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
           contentContainerStyle={{ paddingHorizontal: 26, gap: 12 }}
         >
           {amounts.map((n, i) => (
-            <View key={i} style={[styles.box, { width, borderWidth: 1, borderColor: '#D6ECF8' }]}>
+            <View
+              key={i}
+              style={[
+                styles.box,
+                {
+                  width,
+                  gap: 2,
+                  paddingHorizontal: 12,
+                  paddingVertical: 12,
+                  borderWidth: 1,
+                  borderColor: '#D6ECF8',
+                },
+              ]}
+            >
               <T>{i ? 'Total wallet balance' : 'Salary Account Balance'}</T>
               <View style={styles.row}>
                 <T size={28} bold>
@@ -276,9 +337,16 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
                 </Icon>
               </View>
               <View style={styles.spread}>
-                <T color={muted}>{i ? '' : str(account.status).replaceAll('_', ' ')}</T>
+                <T size={12} color={muted}>
+                  {i
+                    ? ''
+                    : !mask && account.status === 'active' && str(account.accountNumber)
+                      ? '••••' + str(account.accountNumber).slice(-4)
+                      : str(account.status).replaceAll('_', ' ')}
+                </T>
                 <Btn
                   kind="link"
+                  compact
                   title={i ? 'View wallets' : 'View Account Details'}
                   onPress={() => (i ? go(2) : router.push('/salary'))}
                 />
@@ -287,20 +355,8 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
           ))}
         </ScrollView>
         <View style={{ padding: 14, gap: 16, backgroundColor: paper }}>
-          <View style={[styles.row, { justifyContent: 'center' }]}>
-            {amounts.map((_, i) => (
-              <View
-                key={i}
-                style={{
-                  width: i === page ? 28 : 10,
-                  height: 4,
-                  borderRadius: 3,
-                  backgroundColor: i === page ? ink : '#ddd',
-                }}
-              />
-            ))}
-          </View>
-          {!!(cached?.at || at) && (
+          <Dots index={page} count={amounts.length} />
+          {!online && !!(cached?.at || at) && (
             <T size={12} color={muted}>
               Updated {new Date(cached?.at || at).toLocaleString()}
             </T>
@@ -310,15 +366,74 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
             <Btn kind="soft" title="Retry dashboard" onPress={() => void summary.refetch()} />
           )}
           {percent !== 100 && (
-            <View style={styles.box}>
-              <T bold>Complete your account setup {percent !== undefined ? percent + '%' : ''}</T>
-              <Btn kind="soft" title="Verification" onPress={() => router.push('/kyc')} />
+            <Pressable
+              accessibilityRole="button"
+              style={[
+                styles.box,
+                styles.row,
+                { padding: 12, backgroundColor: '#F7FCFF', borderWidth: 1, borderColor: '#D6EDFD' },
+              ]}
+              onPress={() => showSetup(true)}
+            >
+              <ClipboardList size={22} color={blue} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <T bold color={tone.navy}>
+                  Complete Onboarding {percent !== undefined ? percent + '%' : ''}
+                </T>
+                <T size={12}>Verify your account and configure your salary split.</T>
+              </View>
+              <ChevronRight color={blue} size={18} />
+            </Pressable>
+          )}
+          {setupOpen && (
+            <Sheet visible title="Complete Account Setup" close={() => showSetup(false)}>
+              {percent !== undefined && (
+                <T bold center size={24}>
+                  {percent}%
+                </T>
+              )}
+              <T center color={muted}>
+                Complete identity verification, then set up your income and destinations.
+              </T>
               <Btn
-                kind="link"
-                title="Salary income source"
-                onPress={() => router.push('/income')}
+                title="Profile & Identity Verification"
+                onPress={() => {
+                  showSetup(false)
+                  router.push('/kyc')
+                }}
               />
-            </View>
+              {actions.map(({ label, next }, i) => (
+                <Pressable
+                  key={label}
+                  style={[styles.box, styles.row, { borderWidth: 1, borderColor: '#D6EDFD' }]}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    showSetup(false)
+                    next()
+                  }}
+                >
+                  <View
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 16,
+                      backgroundColor: tone.ice,
+                    }}
+                  >
+                    <T color={tone.navy} size={12}>
+                      Step {i + 1}
+                    </T>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T bold>{label}</T>
+                    {!!str(checklist[i]?.title) &&
+                      str(checklist[i]?.title) === label &&
+                      checklist[i]?.completed === true && <T color={tone.success}>Done</T>}
+                  </View>
+                  <ChevronRight size={16} color={muted} />
+                </Pressable>
+              ))}
+            </Sheet>
           )}
           <View style={styles.box}>
             <View style={styles.spread}>
@@ -337,6 +452,29 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
             <>
               <View style={styles.box}>
                 <T size={16}>Salary Allocation &amp; Split Cash Flow</T>
+                <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                  {[0, 7, 30].map((n) => (
+                    <Pressable
+                      accessibilityState={{ selected: n === days }}
+                      accessibilityRole="button"
+                      key={n}
+                      onPress={() => {
+                        stamp(Date.now())
+                        selectDays(n)
+                      }}
+                      style={[
+                        styles.button,
+                        {
+                          backgroundColor: n === days ? tone.ice : paper,
+                          minHeight: 42,
+                          paddingHorizontal: 9,
+                        },
+                      ]}
+                    >
+                      <T size={12}>{n ? n + ' days' : 'Monthly'}</T>
+                    </Pressable>
+                  ))}
+                </View>
                 <Read state={flow}>{(x) => <Flow data={x} />}</Read>
               </View>
               <View style={styles.box}>

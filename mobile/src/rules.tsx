@@ -1,4 +1,7 @@
+import { Progress } from './progress'
 import { useEffect, useState } from 'react'
+import { LinearGradient } from 'expo-linear-gradient'
+import { ChevronRight, Plus, Search, Wallet, Users } from 'lucide-react-native'
 import { View, Pressable } from 'react-native'
 import { Data, Failure, int, object, query, rows, str, idOf } from './api'
 import { useRead, useSession, load, save } from './session'
@@ -16,6 +19,10 @@ import {
 } from './ruleModel'
 import {
   Btn,
+  blue,
+  tone,
+  Icon,
+  Empty,
   Choices,
   ErrorText,
   Field,
@@ -33,14 +40,93 @@ import { naira } from './money'
 import { RunNow } from './payments'
 
 export type Target = { type: 'wallet' | 'beneficiary'; id: string }
-export function Rules() {
+function Projection({ data, income }: { data: Data; income: unknown }) {
+  const monthly = int(object(income).monthlyAmount) ?? int(data.monthlySalary),
+    allocated = int(data.totalAllocated),
+    remaining = int(data.remainder)
+  const pct =
+    monthly !== undefined && monthly > 0 && allocated !== undefined && allocated >= 0
+      ? Math.floor((allocated / monthly) * 100)
+      : undefined
+  const metrics: [string, number | undefined][] = [
+    ['Monthly Salary Baseline', monthly],
+    ['Spend Account Remainder', remaining],
+    ['Total Allocated', allocated],
+    [
+      'Total Unallocated',
+      monthly !== undefined && allocated !== undefined && monthly >= allocated
+        ? monthly - allocated
+        : undefined,
+    ],
+  ]
+  return (
+    <LinearGradient
+      colors={[tone.ice, 'white']}
+      style={[styles.box, { padding: 10, borderColor: '#D6EDFD', borderWidth: 1 }]}
+    >
+      <View style={styles.spread}>
+        <T color={muted}>Allocation Progress</T>
+        <T bold>{pct === undefined ? 'Unavailable' : pct + '% of Salary'}</T>
+      </View>
+      {pct !== undefined && (
+        <View
+          style={{ height: 26, backgroundColor: '#EBEEF1', borderRadius: 8, overflow: 'hidden' }}
+        >
+          <View style={{ width: `${Math.min(100, pct)}%`, height: 26, backgroundColor: blue }} />
+        </View>
+      )}
+      <View style={styles.row}>
+        <View style={{ backgroundColor: blue, height: 10, width: 10, borderRadius: 5 }} />
+        <T size={12}>Allocated</T>
+        <View style={{ backgroundColor: '#D7D7D7', height: 10, width: 10, borderRadius: 5 }} />
+        <T size={12}>Unallocated</T>
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          backgroundColor: tone.ice,
+          gap: 6,
+          padding: 6,
+          borderRadius: 16,
+        }}
+      >
+        {metrics.map(([name, val], i) => (
+          <View
+            key={name}
+            style={{
+              width: '48%',
+              flexGrow: 1,
+              borderRadius: 12,
+              backgroundColor: 'white',
+              padding: 9,
+              gap: 14,
+            }}
+          >
+            <T size={11} color={muted}>
+              {name}
+            </T>
+            <T size={17} bold color={i === 1 ? tone.success : undefined}>
+              {naira(val)}
+            </T>
+          </View>
+        ))}
+      </View>
+    </LinearGradient>
+  )
+}
+export function Rules({ create = false }: { create?: boolean }) {
   const { id } = useSession()
   const [filter, setFilter] = useState('all'),
     [search, setSearch] = useState(''),
     [page, setPage] = useState(1)
   const rules = useRead(query('/split-rules', { status: filter, page, limit: 20, search }))
+  const [searching, toggle] = useState(false),
+    income = useRead('/setup/income')
   const summary = useRead('/split-rules/summary')
-  const [editor, edit] = useState<{ item?: Data; local?: Draft }>(),
+  const [editor, edit] = useState<{ item?: Data; local?: Draft } | undefined>(
+      create ? {} : undefined,
+    ),
     [saved, setSaved] = useState<Draft>()
   const key = 'draft.v1.' + id
   const work = useAction()
@@ -57,20 +143,7 @@ export function Rules() {
   }, [key, editor])
   return (
     <Page title="Split Rules" back={false}>
-      <View style={styles.box}>
-        <T>Monthly projection</T>
-        <Read state={summary}>
-          {(x) => (
-            <>
-              <T size={22} bold>
-                {naira(int(object(x).totalAllocated))} allocated
-              </T>
-              <T>Remaining · {naira(int(object(x).remainder))}</T>
-            </>
-          )}
-        </Read>
-      </View>
-      <Btn title="Create split rule" onPress={() => edit({})} />
+      <Read state={summary}>{(x) => <Projection data={object(x)} income={income.data} />}</Read>
       {saved && (
         <View style={styles.box}>
           <T bold>Draft on this device · {saved.name}</T>
@@ -88,64 +161,103 @@ export function Rules() {
           <ErrorText value={work.error} />
         </View>
       )}
-      <RunNow />
-      <Field
-        label="Search rules"
-        value={search}
-        onChangeText={(v) => {
-          setSearch(v)
-          setPage(1)
-        }}
-      />
-      <Choices
-        items={['all', 'active', 'paused']}
-        value={filter}
-        onChange={(v) => {
-          setFilter(v)
-          setPage(1)
-        }}
-      />
+      <View style={styles.spread}>
+        <T bold>Salary Rules</T>
+        <Icon
+          label="Search rules"
+          onPress={() => {
+            toggle(!searching)
+            setSearch('')
+            setPage(1)
+          }}
+        >
+          <Search color={muted} size={18} />
+        </Icon>
+      </View>
+      {searching && (
+        <Field
+          label="Search rules"
+          value={search}
+          onChangeText={(v) => {
+            setSearch(v)
+            setPage(1)
+          }}
+        />
+      )}
+      <View style={[styles.spread, { flexWrap: 'wrap' }]}>
+        <Choices
+          items={['all', 'active', 'paused']}
+          value={filter}
+          onChange={(v) => {
+            setFilter(v)
+            setPage(1)
+          }}
+        />
+        <Btn
+          title="Add New Rule"
+          compact
+          icon={<Plus color="white" size={16} />}
+          onPress={() => edit({})}
+        />
+      </View>
       <Read state={rules}>
         {(x) => {
           const items = rows(x, 'rules')
           return (
-            <View style={styles.box}>
-              {!items.length && <T>No matching rules.</T>}
+            <View style={{ gap: 12 }}>
+              {!items.length && (
+                <Empty title="No matching rules" detail="Add a rule or try another filter." />
+              )}
               {items.map((r) => (
                 <Pressable
                   accessibilityRole="button"
                   key={idOf(r)}
-                  style={styles.line}
+                  style={[styles.row, styles.box, { padding: 11 }]}
                   onPress={() => edit({ item: r })}
                 >
                   <View style={{ flex: 1, gap: 4 }}>
                     <T bold>{str(r.name)}</T>
-                    <T color={muted}>
+                    <T size={12} color={muted}>
                       Priority {int(r.priority)} · {str(r.destinationType)} · {str(r.status)}
                     </T>
                   </View>
-                  <T>{allocation(r)}</T>
+                  <View
+                    style={{
+                      backgroundColor: tone.successFill,
+                      padding: 5,
+                      borderRadius: 12,
+                      maxWidth: '45%',
+                    }}
+                  >
+                    <T color={tone.success} size={12}>
+                      {allocation(r)}
+                    </T>
+                  </View>
+                  <ChevronRight size={16} color={muted} />
                 </Pressable>
               ))}
-              <View style={styles.spread}>
-                <Btn
-                  kind="link"
-                  title="Previous"
-                  disabled={page === 1}
-                  onPress={() => setPage(page - 1)}
-                />
-                <T>{page}</T>
-                <Btn
-                  kind="link"
-                  title="Next"
-                  disabled={items.length < 20}
-                  onPress={() => setPage(page + 1)}
-                />
-              </View>
+              {(page > 1 || items.length >= 20) && (
+                <View style={styles.spread}>
+                  <Btn
+                    kind="link"
+                    title="Previous"
+                    disabled={page === 1}
+                    onPress={() => setPage(page - 1)}
+                  />
+                  <T>{page}</T>
+                  <Btn
+                    kind="link"
+                    title="Next"
+                    disabled={items.length < 20}
+                    onPress={() => setPage(page + 1)}
+                  />
+                </View>
+              )}
             </View>
           )
         }}
       </Read>
+      <RunNow />
       {editor && (
         <RuleEditor item={editor.item} local={editor.local} close={() => edit(undefined)} />
       )}
@@ -224,6 +336,8 @@ export function RuleEditor({
     if (rows(rules.data, 'rules').length >= 100)
       throw new InputError('The complete rule list is unavailable. Refresh before saving.')
     const monthly = int(object(income.data).monthlyAmount)
+    if (form.status === 'active' && (monthly === undefined || monthly <= 0))
+      throw new InputError('Confirm your monthly salary before activation.')
     if (form.status === 'active' && monthly !== undefined) {
       if (!fitsSalary(monthly, existing, payload, form.editing))
         throw new InputError(
@@ -313,19 +427,62 @@ export function RuleEditor({
         </>
       ) : (
         <>
+          {!form.editing && <Progress setup index={3} />}
           <Field
             label="Rule name"
             maxLength={80}
             value={form.name}
             onChangeText={(name) => update({ name })}
           />
-          <Choices
-            items={['wallet', 'beneficiary']}
-            value={form.destinationType}
-            onChange={(v) =>
-              update({ destinationType: v as Draft['destinationType'], destination: '' })
-            }
-          />
+          <T>Destination Type</T>
+          {(['wallet', 'beneficiary'] as const).map((type) => {
+            const selected = type === form.destinationType,
+              Glyph = type === 'wallet' ? Wallet : Users
+            return (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                key={type}
+                style={[
+                  styles.row,
+                  {
+                    padding: 12,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: selected ? 'black' : tone.faint,
+                  },
+                ]}
+                onPress={() => {
+                  if (!selected) update({ destinationType: type, destination: '' })
+                }}
+              >
+                <Glyph size={21} color={selected ? 'black' : muted} />
+                <View style={{ flex: 1 }}>
+                  <T bold>{type === 'wallet' ? 'Move to Wallet' : 'Send to Beneficiary'}</T>
+                  <T size={12} color={muted}>
+                    {type === 'wallet' ? 'Internal budget or savings' : 'External bank payout'}
+                  </T>
+                </View>
+                <View
+                  style={{
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    padding: 4,
+                    borderColor: selected ? 'black' : '#D7D7D7',
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: selected ? 'black' : 'transparent',
+                      borderRadius: 7,
+                      width: 12,
+                      height: 12,
+                    }}
+                  />
+                </View>
+              </Pressable>
+            )
+          })}
           <Pick
             label="Destination"
             items={options.map((r) => ({ id: str(r.id), name: label(r) })).filter((v) => !!v.id)}

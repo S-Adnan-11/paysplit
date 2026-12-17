@@ -15,6 +15,7 @@ export default function Main() {
   const [tab, set] = useState(0),
     { welcome, dismiss, id } = useSession()
   const bottom = useSafeAreaInsets().bottom
+  const [intent, start] = useState<string>()
   const touched = useRef(false)
   const [keyboard, show] = useState(false)
   const { width } = useWindowDimensions()
@@ -40,7 +41,8 @@ export default function Main() {
     }
   }, [key])
   const navigate = useCallback(
-    (i: number) => {
+    (i: number, task?: string) => {
+      start(task)
       touched.current = true
       set(i)
       void save(key, i).catch(() => {})
@@ -64,9 +66,9 @@ export default function Main() {
       ) : tab === 1 ? (
         <Activity />
       ) : tab === 2 ? (
-        <Destinations />
+        <Destinations start={intent} />
       ) : (
-        <Rules />
+        <Rules create={intent === 'rule'} />
       )}
       {!keyboard && (
         <View
