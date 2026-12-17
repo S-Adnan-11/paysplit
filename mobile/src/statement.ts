@@ -23,7 +23,14 @@ export function csvFile(raw: string) {
     throw new Failure('format')
   return {
     count: items.length,
-    csv: '\uFEFF' + Papa.unparse(parsed.data, { escapeFormulae: /^\s*[=+@\-](?!\d+(?:\.\d+)?$)/ }),
+    references: headers.some((h) => h.trim().toLowerCase() === 'reference')
+      ? items
+          .map((row) => row[headers.findIndex((h) => h.trim().toLowerCase() === 'reference')])
+          .sort()
+      : undefined,
+    csv:
+      '\uFEFF' +
+      Papa.unparse(parsed.data, { escapeFormulae: /^(?:[\t\r\n]|\s*[=+@-](?!\d+(?:\.\d+)?$))/ }),
   }
 }
 export function escapeHtml(value: string) {

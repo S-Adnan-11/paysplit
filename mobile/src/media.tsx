@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Image, Linking, View } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
-import { usePreventScreenCapture } from 'expo-screen-capture'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import * as Picker from 'expo-image-picker'
 import { File, Paths } from 'expo-file-system'
@@ -48,7 +47,6 @@ export function Capture({
   selfie?: boolean
   change: (file?: File) => void
 }) {
-  usePreventScreenCapture()
   const camera = useRef<CameraView>(null),
     current = useRef<File | undefined>(undefined),
     alive = useRef(true)
@@ -59,6 +57,7 @@ export function Capture({
   const [open, set] = useState(false),
     [ready, mark] = useState(false),
     [preview, display] = useState('')
+  if (ready && (!active || !focused)) mark(false)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -129,6 +128,7 @@ export function Capture({
           />
           <Btn
             title="Cancel"
+            disabled={work.busy}
             kind="link"
             onPress={() => {
               set(false)

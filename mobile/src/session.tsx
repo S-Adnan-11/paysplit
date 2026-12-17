@@ -114,7 +114,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cache.clear()
       setNotice(remote ? 'Signing out…' : 'Session expired. Sign in again.')
       const cleanup = Promise.all(
-        [sessionKey, 'summary.', 'draft.', 'screen.'].map((k) =>
+        [sessionKey, 'summary.', 'draft.v1.', 'screen.'].map((k) =>
           save(k === sessionKey ? k : k + previous.id, null),
         ),
       ).catch(() => false)

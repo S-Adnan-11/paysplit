@@ -36,7 +36,7 @@ test('a remembered session can open offline and clears personal state on logout'
   expect(access).not.toHaveBeenCalled()
   await act(async () => hook.result.current.leave(true))
   expect(hook.result.current.id).toBeUndefined()
-  for (const key of ['current.v1', 'draft.first', 'screen.first', 'summary.first'])
+  for (const key of ['current.v1', 'draft.v1.first', 'screen.first', 'summary.first'])
     expect(secure.deleteItemAsync).toHaveBeenCalledWith(key)
   expect(hook.result.current.notice).toContain('Could not confirm')
 })

@@ -146,7 +146,12 @@ export function Activity() {
       all.push(...batch)
       if (batch.length < 100) break
     }
-    if (uniqueRows(all).length !== data.count || all.length !== data.count)
+    const refs = all.map((r) => str(r.reference)).sort()
+    if (
+      uniqueRows(all).length !== data.count ||
+      all.length !== data.count ||
+      data.references?.some((ref, i) => ref !== refs[i])
+    )
       throw new InputError('Activity changed. Refresh before exporting.')
     await shareCopy(
       documentHtml(

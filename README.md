@@ -12,6 +12,8 @@ PaySplit is an Android client for planning where a salary goes. A wallet keeps f
 
 Use Node 22.13.1 or a later 22.x LTS patch, npm (tested with 11.19.1), a JDK 17 and an [Android SDK](https://developer.android.com/studio) with platform 37, build-tools 37.0.0, platform-tools and NDK 27.1.12297006. The generated Gradle wrapper uses 9.4.1. Set JAVA_HOME and ANDROID_HOME and add platform-tools to PATH. Start an Android emulator or connect a USB debugging device you control and authorise the computer.
 
+The commands below use Git Bash or another POSIX shell. In PowerShell, run `git switch feature/salary-rules` in the cloned repository if the `mobile` directory is missing, then continue with `cd mobile`.
+
 ```sh
 git clone https://github.com/S-Adnan-11/paysplit.git
 cd paysplit

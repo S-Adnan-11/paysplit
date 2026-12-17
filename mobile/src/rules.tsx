@@ -42,7 +42,7 @@ export function Rules() {
   const summary = useRead('/split-rules/summary')
   const [editor, edit] = useState<{ item?: Data; local?: Draft }>(),
     [saved, setSaved] = useState<Draft>()
-  const key = 'draft.' + id
+  const key = 'draft.v1.' + id
   const work = useAction()
   useEffect(() => {
     let live = true
@@ -202,7 +202,7 @@ export function RuleEditor({
       ? list(wallets.data, 'wallets')
       : list(beneficiaries.data, 'beneficiaries')
   const selected = options.find((r) => r.id === form.destination)
-  const key = 'draft.' + id
+  const key = 'draft.v1.' + id
   const canActivate = eligible(kyc.data, salary.data)
   function validate() {
     if (!selected || !rules.data || (item && !form.editing) || (form.editing && !previous))

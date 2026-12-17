@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View, Pressable } from 'react-native'
-import { Data, idOf, int, message, object, Path, rows, str } from './api'
+import { Data, idOf, int, object, Path, rows, str } from './api'
+import { bankLookup, Resolution } from './lookup'
 import { decimal, naira } from './money'
 import { useRead, useSession } from './session'
 import {
@@ -283,41 +284,15 @@ function Form({
     [bankCode, bank] = useState(''),
     [accountNumber, number] = useState(''),
     [narration, note] = useState(str(data.narration))
-  const [lookup, resolve] = useState<{ key: string; name?: string; error?: string }>(),
-    [again, retry] = useState(0),
+  const [matching, resolve] = useState<Resolution>({}),
     [done, finish] = useState(false)
-  const key = bankCode + '-' + accountNumber
-  const valid = online && bankCode !== '' && /^\d{10}$/.test(accountNumber)
-  useEffect(() => {
-    if (!valid) return
-    const abort = new AbortController()
-    const timer = setTimeout(() => {
-      void call('/beneficiaries/resolve', {
-        method: 'POST',
-        body: { bankCode, accountNumber },
-        signal: abort.signal,
-      })
-        .then((x) => {
-          if (abort.signal.aborted) return
-          const result = object(x)
-          if (
-            result.bankCode !== bankCode ||
-            result.accountNumber !== accountNumber ||
-            !str(result.accountName)
-          )
-            resolve({ key, error: 'Check the returned account details.' })
-          else resolve({ key, name: str(result.accountName) })
-        })
-        .catch((e) => {
-          if (!abort.signal.aborted) resolve({ key, error: message(e) })
-        })
-    }, 350)
-    return () => {
-      clearTimeout(timer)
-      abort.abort()
-    }
-  }, [call, key, valid, bankCode, accountNumber, again])
-  const matching = valid && lookup?.key === key ? lookup : undefined
+  const [lookup] = useState(() => bankLookup(resolve))
+  useEffect(() => lookup.cancel, [lookup])
+  function verify(bankCode: string, accountNumber: string) {
+    lookup.check(bankCode, accountNumber, online, (signal) =>
+      call('/beneficiaries/resolve', { method: 'POST', body: { bankCode, accountNumber }, signal }),
+    )
+  }
   function submit(rule: boolean) {
     return work.run(async () => {
       if (
@@ -389,7 +364,7 @@ function Form({
                       name: str(b.name),
                     }))}
                     onChange={(v) => {
-                      resolve(undefined)
+                      verify(v, accountNumber)
                       bank(v)
                     }}
                   />
@@ -401,19 +376,20 @@ function Form({
                 maxLength={10}
                 value={accountNumber}
                 onChangeText={(v) => {
-                  resolve(undefined)
+                  verify(bankCode, v)
                   number(v)
                 }}
                 secret
               />
-              {valid && <T>{matching?.name || matching?.error || 'Checking account…'}</T>}
+              {(matching.loading || matching.name || matching.error) && (
+                <T>{matching?.name || matching?.error || 'Checking account…'}</T>
+              )}
               {matching?.error && (
                 <Btn
                   kind="link"
                   title="Retry lookup"
                   onPress={() => {
-                    resolve(undefined)
-                    retry(again + 1)
+                    verify(bankCode, accountNumber)
                   }}
                 />
               )}
