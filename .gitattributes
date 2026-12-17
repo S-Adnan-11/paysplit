@@ -1,0 +1,5 @@
+* text=auto eol=lf
+inst export-ignore
+inst/** export-ignore
+.private export-ignore
+.private/** export-ignore
