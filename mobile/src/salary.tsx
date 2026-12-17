@@ -1,0 +1,152 @@
+import { useState } from 'react'
+import { Share } from 'react-native'
+import { router } from 'expo-router'
+import * as Clipboard from 'expo-clipboard'
+import { Data, object, int, str } from './api'
+import { useRead, useSession } from './session'
+import { T, Btn, Page, Field, Read, InputError, useAction, ErrorText } from './ui'
+import { units, decimal, naira, payday } from './money'
+export function amount(text: string) {
+  try {
+    return units(text)
+  } catch {
+    throw new InputError('Enter a positive naira amount with up to two decimal places.')
+  }
+}
+export function Income() {
+  const income = useRead('/setup/income')
+  return (
+    <Page title="Salary income source">
+      <Read state={income}>{(x) => <IncomeForm data={object(x)} />}</Read>
+    </Page>
+  )
+}
+function IncomeForm({ data }: { data: Data }) {
+  const { call, refresh, online } = useSession(),
+    work = useAction()
+  const [employer, setEmployer] = useState(str(data.employerName)),
+    [money, setMoney] = useState(
+      int(data.monthlyAmount) ? decimal(Number(data.monthlyAmount)) : '',
+    ),
+    [day, setDay] = useState(int(data.paydayDay) ? String(data.paydayDay) : '')
+  const date = /^(?:[1-9]|[12]\d|3[01])$/.test(day) ? payday(Number(day)) : null
+  return (
+    <>
+      <T>Set the expected amount and usual payday. Only confirmed credits can fund a split.</T>
+      <Field label="Employer name" value={employer} maxLength={120} onChangeText={setEmployer} />
+      <Field
+        label="Monthly salary (₦)"
+        keyboardType="decimal-pad"
+        value={money}
+        onChangeText={setMoney}
+      />
+      <Field
+        label="Payday (1–31)"
+        keyboardType="number-pad"
+        maxLength={2}
+        value={day}
+        onChangeText={setDay}
+      />
+      {date && (
+        <T>
+          Expected this month · {date.date}
+          {date.overdue ? ' · Check activity for your salary credit.' : ''}
+        </T>
+      )}
+      <ErrorText value={work.error} />
+      <Btn
+        title="Save income"
+        busy={work.busy}
+        disabled={!online}
+        onPress={() =>
+          work.run(async () => {
+            if (!date || !employer.trim())
+              throw new InputError('Enter your employer and a payday from 1 to 31.')
+            await call('/setup/income', {
+              method: 'PUT',
+              body: {
+                monthlyAmount: amount(money),
+                paydayDay: Number(day),
+                employerName: employer.trim(),
+              },
+            })
+            refresh()
+            router.back()
+          })
+        }
+      />
+    </>
+  )
+}
+export function Salary() {
+  const salary = useRead('/salary-account'),
+    income = useRead('/setup/income'),
+    [show, set] = useState(false),
+    work = useAction()
+  return (
+    <Page title="Salary account">
+      <Read state={salary}>
+        {(x) => {
+          const a = object(x),
+            number = str(a.accountNumber),
+            bank = str(a.bankName),
+            canShare = a.status === 'active' && !!number && !!bank
+          return (
+            <>
+              <T bold size={22}>
+                {naira(int(a.balance))}
+              </T>
+              <T>{str(a.status).replaceAll('_', ' ') || 'Status unavailable'}</T>
+              {canShare && (
+                <>
+                  <T>
+                    {bank} · {show ? number : '••••' + number.slice(-4)}
+                  </T>
+                  <Btn
+                    kind="link"
+                    title={show ? 'Hide details' : 'Show details'}
+                    onPress={() => set(!show)}
+                  />
+                  {show && (
+                    <>
+                      <Btn
+                        kind="soft"
+                        title="Copy number"
+                        onPress={() =>
+                          work.run(async () => {
+                            await Clipboard.setStringAsync(number)
+                          })
+                        }
+                      />
+                      <Btn
+                        title="Share account details"
+                        onPress={() =>
+                          work.run(async () => {
+                            await Share.share({ message: bank + ' · ' + number })
+                          })
+                        }
+                      />
+                    </>
+                  )}
+                </>
+              )}
+              {a.actionRequired === 'add_bvn_or_nin' ? (
+                <Btn title="Add BVN or NIN" onPress={() => router.push('/kyc')} />
+              ) : a.status === 'not_issued' ? (
+                <Btn title="Check identity verification" onPress={() => router.push('/kyc')} />
+              ) : a.status === 'pending' ? (
+                <T>Your account is being set up.</T>
+              ) : null}
+            </>
+          )
+        }}
+      </Read>
+      <ErrorText value={work.error} />
+      <Read state={income}>
+        {(x) => <T>Expected monthly salary · {naira(int(object(x).monthlyAmount))}</T>}
+      </Read>
+      <Btn kind="soft" title="Edit income" onPress={() => router.push('/income')} />
+      <Btn kind="link" title="Refresh status" onPress={() => void salary.refetch()} />
+    </Page>
+  )
+}

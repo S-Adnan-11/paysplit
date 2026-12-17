@@ -1,3 +1,4 @@
+import { cleanup } from '../src/files'
 import { Stack } from 'expo-router'
 import { useFonts, Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter'
 import { StatusBar } from 'expo-status-bar'
@@ -35,6 +36,7 @@ function Routes() {
     </View>
   )
 }
+cleanup()
 export default function Root() {
   const [fonts, error] = useFonts({ Inter_400Regular, Inter_600SemiBold })
   if (!fonts && !error) return <ActivityIndicator color={blue} />
