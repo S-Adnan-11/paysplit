@@ -10,15 +10,25 @@ PaySplit is an Android client for planning where a salary goes. A wallet keeps f
 
 ## Run on Android
 
-Use Node 22.13.1 or a later 22.x LTS patch, npm (tested with 11.19.1), a JDK 17 and an [Android SDK](https://developer.android.com/studio) with platform 37, build-tools 37.0.0, platform-tools and NDK 27.1.12297006. The generated Gradle wrapper uses 9.4.1. Set JAVA_HOME and ANDROID_HOME and add platform-tools to PATH. Start an Android emulator or connect a USB debugging device you control and authorise the computer.
+Use Node 22.13.1 or a later 22.x LTS patch, npm (tested with 11.19.1), JDK 17 and the [Android SDK](https://developer.android.com/studio). The generated Gradle wrapper uses 9.4.1. Set `JAVA_HOME` and `ANDROID_HOME` and add platform-tools to `PATH`. Install the following components in the same SDK.
 
-The commands below use Git Bash or another POSIX shell. In PowerShell, run `git switch feature/salary-rules` in the cloned repository if the `mobile` directory is missing, then continue with `cd mobile`.
+| Component | Version |
+| --- | --- |
+| SDK Platform | Android 37 |
+| SDK Build Tools | 37.0.0 and 36.0.0 side by side. Gesture Handler also requests 36.0.0. |
+| Platform Tools | Current stable |
+| NDK | 27.1.12297006 |
+| CMake | 3.30.5 |
+
+Start an Android emulator or connect a USB debugging device you control and authorise the computer. On Windows, use a short physical checkout path. A drive alias can cause React Native code generation to see two different roots for the same project.
+
+The commands below use Git Bash or another POSIX shell. In PowerShell, run `git switch feature/account-feedback` in the cloned repository if the `mobile` directory is missing, then continue with `cd mobile`.
 
 ```sh
 git clone https://github.com/S-Adnan-11/paysplit.git
 cd paysplit
 # To test the open account workflow before it lands on main
-if [ ! -d mobile ]; then git switch feature/salary-rules; fi
+if [ ! -d mobile ]; then git switch feature/account-feedback; fi
 cd mobile
 npm ci
 npm run android
