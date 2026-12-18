@@ -5,7 +5,8 @@ import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { ClipboardList, ChevronRight, Bell, Eye, EyeOff, UserRound } from 'lucide-react-native'
 import { router, useFocusEffect } from 'expo-router'
-import Svg, { Circle, Rect } from 'react-native-svg'
+import { cashFlow } from './cashFlow'
+import Svg, { Circle } from 'react-native-svg'
 import { z } from 'zod'
 import { useSession, useRead, load, save } from './session'
 import { object, int, str, rows, query } from './api'
@@ -94,54 +95,167 @@ function Ring({
     </View>
   )
 }
-function Flow({ data }: { data: unknown }) {
-  const buckets = rows(data, 'buckets')
-  const scale = Math.max(
-    1,
-    ...buckets.flatMap((b) => [Math.abs(int(b.wallets) ?? 0), Math.abs(int(b.beneficiaries) ?? 0)]),
-  )
-  if (!buckets.length) return <Empty title="No cash flow yet" />
+function Flow({ points, peak }: ReturnType<typeof cashFlow>) {
+  const [selection, choose] = useState<number>()
+  const current = selection !== undefined && points[selection] ? selection : 0
+  const active = points[current]
+  const { width } = useWindowDimensions()
+  const column = Math.max(50, Math.floor((width - 60) / Math.min(6, points.length || 1)))
+  if (!active)
+    return (
+      <Empty
+        title="No cash flow yet"
+        detail="Choose another date range or check again after your first split."
+      />
+    )
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      {buckets.map((b, i) => {
-        const a = int(b.wallets),
-          c = int(b.beneficiaries)
-        return (
-          <View key={i} style={{ width: 92, alignItems: 'center', gap: 5 }}>
-            <Svg width={80} height={190}>
-              {[5, 50, 95, 140, 185].map((y) => (
-                <Rect
-                  key={y}
-                  x={0}
-                  y={y}
-                  width={80}
-                  height={1}
-                  fill={y === 95 ? '#8C9398' : '#EDEEEF'}
+    <View style={{ gap: 12 }}>
+      <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
+        <T bold size={17}>
+          {active.label}
+        </T>
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          {[active.wallets, active.beneficiaries].map((amount, i) => (
+            <View key={i} style={{ flexGrow: 1, gap: 3 }}>
+              <View style={[styles.row, { gap: 5 }]}>
+                <View
+                  style={{ height: 8, width: 8, borderRadius: 4, backgroundColor: i ? ink : blue }}
                 />
-              ))}
-              {[a, c].map((n, j) =>
-                n === undefined ? null : (
-                  <Rect
-                    key={j}
-                    x={j * 27 + 14}
-                    y={95 - (Math.max(0, n) * 89) / scale}
-                    height={(Math.abs(n) * 89) / scale}
-                    width={23}
-                    rx={5}
-                    fill={j ? ink : blue}
+                <T color={muted} size={12}>
+                  {i ? 'Beneficiaries' : 'Wallets'}
+                </T>
+              </View>
+              <T bold size={16}>
+                {naira(amount)}
+              </T>
+            </View>
+          ))}
+        </View>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {points.map(({ label, wallets, beneficiaries }, i) => {
+          const selected = i === current
+          const together = Math.sign(wallets) === Math.sign(beneficiaries)
+          return (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={
+                label + ', wallets ' + naira(wallets) + ', beneficiaries ' + naira(beneficiaries)
+              }
+              onPress={() => choose(i)}
+              style={{ width: column, gap: 10, alignItems: 'center' }}
+            >
+              <View
+                style={{
+                  height: 224,
+                  width: '100%',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                {[8, 60, 112, 164, 216].map((y) => (
+                  <View
+                    key={y}
+                    style={{
+                      position: 'absolute',
+                      top: y,
+                      width: '100%',
+                      height: 1,
+                      backgroundColor: y === 112 ? '#7B8085' : tone.faint,
+                    }}
                   />
-                ),
-              )}
-            </Svg>
-            <T bold>{str(b.label) || str(b.month)}</T>
-            <T size={12} color={muted}>
-              Wallets {naira(a)}
-            </T>
-            <T size={12}>Transfers {naira(c)}</T>
-          </View>
-        )
-      })}
-    </ScrollView>
+                ))}
+                {selected && (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      borderLeftWidth: 1,
+                      borderStyle: 'dashed',
+                      borderColor: muted,
+                    }}
+                  />
+                )}
+                {[wallets, beneficiaries].map((value, j) => {
+                  if (!value) return null
+                  const color = j ? ink : blue
+                  const height = Math.max(1, 104 * (Math.abs(value) / peak))
+                  const side = together ? (j ? 10 : -10) : 0
+                  return (
+                    <View
+                      key={j}
+                      style={{
+                        position: 'absolute',
+                        top: value > 0 ? 112 - height : 112,
+                        height,
+                        width: together ? 17 : 24,
+                        transform: [{ translateX: side }],
+                        backgroundColor: selected ? color : color + '21',
+                        borderTopLeftRadius: value > 0 ? 9 : 0,
+                        borderTopRightRadius: value > 0 ? 9 : 0,
+                        borderBottomLeftRadius: value < 0 ? 9 : 0,
+                        borderBottomRightRadius: value < 0 ? 9 : 0,
+                        borderTopWidth: value > 0 ? 2 : 0,
+                        borderBottomWidth: value < 0 ? 2 : 0,
+                        borderColor: color,
+                      }}
+                    />
+                  )
+                })}
+              </View>
+              <T size={12} bold={selected} center color={selected ? ink : muted}>
+                {label}
+              </T>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+    </View>
+  )
+}
+function NoticePages({ messages }: { messages: string[] }) {
+  const [index, setIndex] = useState(0)
+  const width = useWindowDimensions().width - 84
+  if (!messages.length) return <T color="white">No notifications yet</T>
+  return (
+    <View style={{ gap: 8 }}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+      >
+        {messages.map((message, i) => (
+          <Pressable
+            accessibilityRole="button"
+            key={i}
+            style={{ width }}
+            onPress={() => router.push('/notifications')}
+          >
+            <T color="white">{message}</T>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {messages.length > 1 && (
+        <View style={[styles.row, { gap: 3 }]}>
+          {messages.map((_, i) => (
+            <View
+              key={i}
+              style={{
+                height: 3,
+                borderRadius: 3,
+                width: i === index ? 16 : 6,
+                backgroundColor: i === index ? blue : '#19597F',
+              }}
+            />
+          ))}
+        </View>
+      )}
+    </View>
   )
 }
 export default function Dashboard({ go }: { go: (n: number, start?: string) => void }) {
@@ -168,8 +282,11 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
   const stats = object(summary.data),
     account = object(salary.data),
     user = object(object(me.data).user ?? me.data)
-  const balance = int(account.balance) ?? int(stats.balance),
-    wallets = int(stats.walletsTotal)
+  const ngn =
+    (stats.currency === undefined || stats.currency === 'NGN') &&
+    (account.currency === undefined || account.currency === 'NGN')
+  const balance = ngn ? (int(account.balance) ?? int(stats.balance)) : undefined,
+    wallets = ngn ? int(stats.walletsTotal) : undefined
   const key = 'summary.' + id,
     at = salary.dataUpdatedAt || summary.dataUpdatedAt
   useFocusEffect(
@@ -206,7 +323,7 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
     wallets ?? (!online ? cached?.wallets : undefined),
   ]
   const percent = int(object(object(setup.data).progress).percent)
-  const partition = object(stats.partition)
+  const partition = object(ngn ? stats.partition : undefined)
   const checklist = list(object(setup.data).setupChecklist, 'steps')
   const actions = [
     { label: 'Salary income source', next: () => router.push('/income') },
@@ -250,11 +367,39 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
                 })}
               </T>
             </View>
-            <Icon label="Notifications" onPress={() => router.push('/notifications')}>
-              <Bell color="white" />
-              {!!int(object(notices.data).unreadCount) && (
-                <T color="white">{int(object(notices.data).unreadCount)}</T>
-              )}
+            <Icon
+              label={
+                (int(object(notices.data).unreadCount) ?? 0) > 0
+                  ? 'Notifications, unread updates'
+                  : 'Notifications'
+              }
+              onPress={() => router.push('/notifications')}
+            >
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF20',
+                  width: 44,
+                  height: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 22,
+                }}
+              >
+                <Bell color="white" fill="white" size={20} />
+                {(int(object(notices.data).unreadCount) ?? 0) > 0 && (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: 5,
+                      right: 6,
+                      width: 10,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: blue,
+                    }}
+                  />
+                )}
+              </View>
             </Icon>
           </View>
           <View
@@ -269,7 +414,10 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
             }}
           >
             <View style={styles.spread}>
-              <T color="white">Notification</T>
+              <View style={[styles.row, { gap: 5 }]}>
+                <Bell color="white" size={15} />
+                <T color="white">Notification</T>
+              </View>
               <Pressable
                 accessibilityRole="button"
                 style={styles.icon}
@@ -287,12 +435,10 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
             ) : (
               <Read state={notices}>
                 {(x) => {
-                  const first = rows(x, 'notifications')[0]
-                  return (
-                    <T color="white">
-                      {first ? str(first.message) || str(first.title) : 'No notifications yet'}
-                    </T>
-                  )
+                  const messages = rows(x, 'notifications')
+                    .slice(0, 5)
+                    .map((n) => str(n.message) || str(n.title) || 'View notification')
+                  return <NoticePages key={notices.dataUpdatedAt} messages={messages} />
                 }}
               </Read>
             )}
@@ -327,7 +473,7 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
               <T>{i ? 'Total wallet balance' : 'Salary Account Balance'}</T>
               <View style={styles.row}>
                 <T size={28} bold>
-                  {mask ? '••••••' : naira(n)}
+                  {mask ? '••••••' : ngn ? naira(n) : 'Unavailable'}
                 </T>
                 <Icon
                   label={mask ? 'Show balances' : 'Hide balances'}
@@ -435,10 +581,10 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
               ))}
             </Sheet>
           )}
-          <View style={styles.box}>
+          <View style={[styles.box, { padding: 12, gap: 4 }]}>
             <View style={styles.spread}>
               <T size={16}>Salary Partition</T>
-              <Btn kind="link" title="See Rules ›" onPress={() => go(3)} />
+              <Btn compact kind="link" title="See Rules ›" onPress={() => go(3)} />
             </View>
             <Ring
               wallet={int(partition.wallets)}
@@ -475,7 +621,7 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
                     </Pressable>
                   ))}
                 </View>
-                <Read state={flow}>{(x) => <Flow data={x} />}</Read>
+                <Read state={flow}>{(x) => <Flow key={days} {...cashFlow(x)} />}</Read>
               </View>
               <View style={styles.box}>
                 <T bold>Recent activity</T>
