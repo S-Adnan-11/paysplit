@@ -18,7 +18,7 @@ Use Node 22.13.1 or a later 22.x LTS patch, npm (tested with 11.19.1), JDK 17 an
 | SDK Build Tools | 37.0.0 and 36.0.0 side by side. Gesture Handler also requests 36.0.0. |
 | Platform Tools | Current stable |
 | NDK | 27.1.12297006 |
-| CMake | 3.30.5 |
+| CMake | 3.30.5 and 3.22.1 side by side. Worklets requests 3.22.1. |
 
 Start an Android emulator or connect a USB debugging device you control and authorise the computer. On Windows, use a short physical checkout path. A drive alias can cause React Native code generation to see two different roots for the same project.
 
