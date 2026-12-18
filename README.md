@@ -8,7 +8,7 @@ PaySplit is an Android client for planning where a salary goes. A wallet keeps f
 
 **Use dedicated sandbox accounts and approved synthetic data only.** Never enter real identity or banking details, upload a personal selfie or send real money.
 
-A locally signed release APK from `77225b2` installed and launched on an Android 14 x86_64 emulator. Checks covered login validation, signup and recovery navigation, hardware Back, offline and reconnect behaviour, and a cold restart. Physical phone testing and authenticated workflows remain open. No APK is published.
+A locally signed release APK from `6aa2d94` updated the earlier `77225b2` build on an Android 14 x86_64 emulator. Checks covered signed-out navigation, blank-form validation, hardware Back and clearing recovery errors. Physical phone testing and authenticated workflows remain open. No APK is published.
 
 ## Run on Android
 
@@ -34,7 +34,7 @@ The commands below use Git Bash or another POSIX shell. In PowerShell, run `git 
 git clone https://github.com/S-Adnan-11/paysplit.git
 cd paysplit
 # Use the current development branch until the mobile changes land on main
-git switch feature/dashboard-activity
+git switch fix/android-auth-layout
 cd mobile
 npm ci
 npm run android
@@ -78,5 +78,7 @@ npx expo export --platform android --max-workers 2
 The export creates the JavaScript bundle and assets in `dist/`. To test standalone behaviour locally, use `npx expo run:android --variant release` on an authorised device. The generated local signing configuration is for development only. Use a separate signing identity for distribution. Keep keys and APKs out of source control.
 
 If installation fails, check `adb devices`, the SDK path and accepted SDK licences. For Gradle download errors check connectivity to Google Maven, Maven Central and the Gradle plugin portal. Check API reachability separately from Gradle.
+
+If login stays disabled on Wi-Fi, check whether Android reports internet access. An unvalidated connection keeps submissions disabled. Reconnect or switch networks, then check that the offline banner disappears before retrying.
 
 Report reproducible problems in [Issues](https://github.com/S-Adnan-11/paysplit/issues) with Android version, steps and expected behaviour. Omit account details, codes, screenshots of financial records and raw service logs. Include focused tests with changes. This repository has no project licence file. Dependencies retain their own terms.
