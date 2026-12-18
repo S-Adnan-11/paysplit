@@ -6,7 +6,7 @@ import * as Picker from 'expo-image-picker'
 import { File, Paths } from 'expo-file-system'
 import { useIsFocused } from 'expo-router'
 import { useSession } from './session'
-import { Btn, ErrorText, InputError, T, useAction } from './ui'
+import { blue, muted, Btn, ErrorText, InputError, T, useAction } from './ui'
 
 export function removeTemp(file?: File) {
   try {
@@ -53,7 +53,14 @@ export function Capture({
   const { active } = useSession(),
     focused = useIsFocused(),
     work = useAction()
-  const [permission, ask] = useCameraPermissions()
+  const [permission, ask, checkPermission] = useCameraPermissions()
+  const returning = useRef(false)
+  useEffect(() => {
+    if (active && returning.current) {
+      returning.current = false
+      void checkPermission().catch(() => {})
+    }
+  }, [active, checkPermission])
   const [open, set] = useState(false),
     [ready, mark] = useState(false),
     [preview, display] = useState('')
@@ -103,16 +110,39 @@ export function Capture({
       ) : open && permission?.granted ? (
         <>
           {active && focused && (
-            <CameraView
-              ref={camera}
-              facing={selfie ? 'front' : 'back'}
-              style={{ height: 330 }}
-              onCameraReady={() => mark(true)}
-              onMountError={() => {
-                work.setError('Camera unavailable. Check camera access and try again.')
-                set(false)
-              }}
-            />
+            <View style={{ height: 330, borderRadius: 20, overflow: 'hidden' }}>
+              <CameraView
+                ref={camera}
+                facing={selfie ? 'front' : 'back'}
+                style={{ flex: 1 }}
+                onCameraReady={() => mark(true)}
+                onMountError={() => {
+                  work.setError('Camera unavailable. Check camera access and try again.')
+                  set(false)
+                }}
+              />
+              {selfie && (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    bottom: 10,
+                    left: '14%',
+                    right: '14%',
+                    borderWidth: 2,
+                    borderStyle: 'dashed',
+                    borderColor: blue,
+                    borderRadius: 160,
+                  }}
+                />
+              )}
+            </View>
+          )}
+          {selfie && (
+            <T center color={muted}>
+              Use only the approved sandbox liveness procedure.
+            </T>
           )}
           <Btn
             title="Take shot"
@@ -143,7 +173,12 @@ export function Capture({
             <Btn
               kind="soft"
               title="Open permission settings"
-              onPress={() => void Linking.openSettings()}
+              onPress={() =>
+                work.run(async () => {
+                  returning.current = true
+                  await Linking.openSettings()
+                })
+              }
             />
           ) : (
             <Btn

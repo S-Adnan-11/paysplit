@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { dateHeading, notificationState } from './notifications'
+import { Fragment, useState } from 'react'
 import {
   ChevronRight,
   Landmark,
@@ -37,7 +38,11 @@ import { password } from './auth'
 import { Capture } from './media'
 export function Notifications() {
   const [page, set] = useState(1),
-    feed = useRead(`/notifications?page=${page}&limit=20`)
+    [filter, select] = useState('all'),
+    [today] = useState(Date.now)
+  const feed = useRead(
+    `/notifications?page=${page}&limit=20${filter === 'unread' ? '&unreadOnly=true' : ''}`,
+  )
   const { call, refresh, online } = useSession(),
     work = useAction()
   function read(id?: string) {
@@ -47,52 +52,124 @@ export function Notifications() {
     })
   }
   return (
-    <Page title="Notifications">
-      <Btn
-        title="Mark all as read"
-        kind="soft"
-        disabled={!online || work.busy}
-        onPress={() => read()}
-      />
+    <Page
+      title="Notifications"
+      header={
+        <View
+          style={[
+            styles.spread,
+            {
+              paddingHorizontal: 16,
+              backgroundColor: 'white',
+              paddingVertical: 10,
+              flexWrap: 'wrap',
+            },
+          ]}
+        >
+          <Choices
+            items={['all', 'unread', 'read']}
+            value={filter}
+            onChange={(v) => {
+              select(v)
+              set(1)
+            }}
+          />
+          <Btn
+            title="Mark all as read"
+            compact
+            kind="link"
+            disabled={!online || work.busy || !feed.data || feed.isFetching}
+            onPress={() => read()}
+          />
+        </View>
+      }
+    >
       <ErrorText value={work.error} />
       <Read state={feed}>
         {(x) => {
-          const items = rows(x, 'notifications')
+          const pageItems = rows(x, 'notifications')
+          const items =
+            filter === 'read' ? pageItems.filter((n) => notificationState(n) === true) : pageItems
+          const count = int(object(x).unreadCount)
           return (
             <>
-              <T>Unread · {int(object(x).unreadCount) ?? 'Unavailable'}</T>
-              {items.length === 0 && (
-                <Empty title="No notifications yet" detail="Your updates will appear here." />
+              {count !== undefined && <T color={muted}>Unread · {count}</T>}
+              {!items.length && (
+                <Empty
+                  title={
+                    filter === 'read'
+                      ? 'No read updates on this page'
+                      : filter === 'unread'
+                        ? 'No unread notifications'
+                        : 'No notifications yet'
+                  }
+                  detail={
+                    pageItems.length === 20
+                      ? 'Check the next page for older updates.'
+                      : 'Your updates will appear here.'
+                  }
+                />
               )}
-              {items.map((n) => (
-                <View key={idOf(n)} style={styles.box}>
-                  <T bold>{str(n.title)}</T>
-                  <T>{str(n.message)}</T>
-                  <T size={12}>{str(n.createdAt)}</T>
-                  {(n.isRead === false || n.readAt === null) && (
-                    <Btn
-                      title="Mark as read"
-                      kind="link"
-                      disabled={!online || work.busy}
-                      onPress={() => read(idOf(n))}
-                    />
-                  )}
+              {items.map((n, i) => {
+                const day = dateHeading(n.createdAt, today),
+                  unread = notificationState(n) === false
+                return (
+                  <Fragment key={idOf(n)}>
+                    {(!i || day !== dateHeading(items[i - 1].createdAt, today)) && (
+                      <T size={15} bold>
+                        {day}
+                      </T>
+                    )}
+                    <View
+                      style={[styles.box, styles.row, { alignItems: 'flex-start', padding: 12 }]}
+                    >
+                      <View
+                        style={{
+                          backgroundColor: unread ? blue : tone.ice,
+                          padding: 7,
+                          borderRadius: 16,
+                        }}
+                      >
+                        <Bell size={16} color={unread ? 'white' : blue} />
+                      </View>
+                      <View style={{ flex: 1, gap: 5 }}>
+                        <T size={16} bold>
+                          {str(n.title) || 'Account update'}
+                        </T>
+                        {!!str(n.message) && <T color={muted}>{str(n.message)}</T>}
+                        {unread && (
+                          <View style={{ alignSelf: 'flex-start' }}>
+                            <Btn
+                              title="Mark as read"
+                              compact
+                              kind="link"
+                              disabled={!online || work.busy}
+                              onPress={() => read(idOf(n))}
+                            />
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  </Fragment>
+                )
+              })}
+              {(page > 1 || pageItems.length === 20) && (
+                <View style={styles.spread}>
+                  <Btn
+                    title="Previous"
+                    kind="link"
+                    disabled={page === 1}
+                    onPress={() => set(page - 1)}
+                  />
+                  <T>{page}</T>
+                  <Btn
+                    title="Next"
+                    kind="link"
+                    disabled={pageItems.length !== 20}
+                    onPress={() => set(page + 1)}
+                  />
                 </View>
-              ))}
-              <View style={styles.spread}>
-                <Btn
-                  title="Previous"
-                  kind="link"
-                  disabled={page === 1}
-                  onPress={() => set(page - 1)}
-                />
-                <Btn
-                  title="Next"
-                  kind="link"
-                  disabled={items.length !== 20}
-                  onPress={() => set(page + 1)}
-                />
-              </View>
+              )}
             </>
           )
         }}

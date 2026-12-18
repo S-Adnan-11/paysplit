@@ -1,3 +1,4 @@
+import { usePreventScreenCapture } from 'expo-screen-capture'
 import { useState } from 'react'
 import { Progress } from './progress'
 import { Share, View } from 'react-native'
@@ -89,6 +90,8 @@ function IncomeForm({ data }: { data: Data }) {
   )
 }
 export function Salary() {
+  usePreventScreenCapture()
+  const { online, active } = useSession()
   const salary = useRead('/salary-account'),
     income = useRead('/setup/income'),
     [show, set] = useState(false),
@@ -100,7 +103,14 @@ export function Salary() {
           const a = object(x),
             number = str(a.accountNumber),
             bank = str(a.bankName),
-            canShare = a.status === 'active' && !!number && !!bank
+            canShare =
+              a.status === 'active' &&
+              !!number &&
+              !!bank &&
+              !salary.error &&
+              online &&
+              active &&
+              !salary.isFetching
           return (
             <>
               <T bold size={22}>
@@ -146,6 +156,13 @@ export function Salary() {
                 <Btn title="Check identity verification" onPress={() => router.push('/kyc')} />
               ) : a.status === 'pending' ? (
                 <T>Your account is being set up.</T>
+              ) : a.status === 'failed' ? (
+                <T>
+                  Account setup failed. Refresh your status or contact support before sharing
+                  details.
+                </T>
+              ) : a.status === 'closed' ? (
+                <T>This account is closed. Do not send money to it.</T>
               ) : null}
             </>
           )
