@@ -283,11 +283,13 @@ export function Page({
   children,
   back = true,
   header,
+  topPadding = 16,
 }: {
   title?: string
   children: ReactNode
   back?: boolean
   header?: ReactNode
+  topPadding?: number
 }) {
   const { online } = useSession()
   return (
@@ -326,7 +328,11 @@ export function Page({
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.body, back && { paddingBottom: 28 }]}
+          contentContainerStyle={[
+            styles.body,
+            { paddingTop: topPadding },
+            back && { paddingBottom: 28 },
+          ]}
         >
           {children}
         </ScrollView>

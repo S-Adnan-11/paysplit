@@ -1,11 +1,13 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native'
-import Auth from '../src/auth'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native'
+import { BackHandler } from 'react-native'
+import Auth, { authTopPadding } from '../src/auth'
 import { Failure, request } from '../src/api'
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }))
 jest.mock('../src/api', () => ({ ...jest.requireActual('../src/api'), request: jest.fn() }))
 jest.mock('expo-screen-capture', () => ({ usePreventScreenCapture: jest.fn() }))
 jest.mock('expo-router', () => ({ router: {} }))
 jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 52 }),
   SafeAreaView: jest.requireActual('react-native').View,
 }))
 jest.mock('lucide-react-native', () => ({
@@ -21,6 +23,35 @@ jest.mock('../src/session', () => ({ useSession: () => mockSession }))
 const send = jest.mocked(request)
 beforeEach(() => {
   mockSession.online = true
+})
+test.each([
+  [24, 49, 55],
+  [68, 5, 11],
+  [95, 4, 4],
+])('accounts for a %i dp top inset once', (inset, login, recovery) => {
+  expect(authTopPadding(inset, false)).toBe(login)
+  expect(authTopPadding(inset, true)).toBe(recovery)
+})
+test('hardware Back clears an invalid recovery form before showing login', async () => {
+  const listener = jest.spyOn(BackHandler, 'addEventListener')
+  try {
+    await render(<Auth />)
+    await fireEvent.press(screen.getByText('Forgot password'))
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'invalid')
+    await fireEvent.press(screen.getByText('Send code'))
+    expect(await screen.findByText('Enter a valid email address.')).toBeTruthy()
+    const back = listener.mock.calls.at(-1)?.[1]
+    expect(back).toBeDefined()
+    await act(async () => {
+      back?.({ type: 'hardwareBackPress', timeStamp: Date.now() })
+    })
+    expect(screen.getByText('Welcome back!')).toBeTruthy()
+    expect(screen.getByLabelText('Email').props.value).toBe('')
+    expect(screen.queryByText('Enter a valid email address.')).toBeNull()
+    expect(send).not.toHaveBeenCalled()
+  } finally {
+    listener.mockRestore()
+  }
 })
 test('invalid email stays on the device', async () => {
   await render(<Auth />)

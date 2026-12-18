@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useForm, Controller } from 'react-hook-form'
 import { View, BackHandler, TextInput, StyleSheet } from 'react-native'
 import { z } from 'zod'
@@ -47,8 +48,13 @@ type Fields = {
   code: string
 }
 const empty = { firstName: '', lastName: '', email: '', password: '', confirm: '', code: '' }
+export function authTopPadding(top: number, hasBack: boolean) {
+  // The header spacing includes the status bar. Keep the tap target below any cutout.
+  return Math.max(4, (hasBack ? 79 : 73) - top)
+}
 export default function Auth() {
   usePreventScreenCapture()
+  const { top } = useSafeAreaInsets()
   const { online, enter, notice } = useSession()
   const [step, set] = useState<Step>('login'),
     [remember, toggle] = useState(false),
@@ -68,26 +74,25 @@ export default function Auth() {
     const clock = setInterval(() => tick(Date.now()), 1000)
     return () => clearInterval(clock)
   }, [wait])
-  function go(next: Step, email = getValues('email').trim()) {
-    if (next !== 'create') setup.current = ''
-    reset({ ...empty, email })
-    work.setError('')
-    set(next)
-    say('')
-  }
+  const { setError } = work
+  const go = useCallback(
+    (next: Step, email = getValues('email').trim()) => {
+      if (next !== 'create') setup.current = ''
+      reset({ ...empty, email })
+      setError('')
+      set(next)
+      say('')
+    },
+    [getValues, reset, setError],
+  )
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (step === 'login') return false
-      if (!work.busy) {
-        setup.current = ''
-        reset(empty)
-        set('login')
-        say('')
-      }
+      if (!work.busy) go('login', '')
       return true
     })
     return () => listener.remove()
-  }, [step, reset, work.busy])
+  }, [step, go, work.busy])
   function cooldown(seconds = 0) {
     tick(Date.now())
     untilSet(Date.now() + 1000 * seconds)
@@ -209,10 +214,11 @@ export default function Auth() {
       />
     )
   }
+  const hasBack = step !== 'login' && step !== 'signup'
   return (
-    <Page key={step}>
-      {step !== 'login' && step !== 'signup' ? (
-        <View style={{ alignSelf: 'flex-start', marginTop: 10, marginBottom: 16 }}>
+    <Page key={step} topPadding={authTopPadding(top, hasBack)}>
+      {hasBack ? (
+        <View style={{ alignSelf: 'flex-start', marginBottom: 16 }}>
           <Back
             onPress={() => {
               if (!work.busy)
@@ -221,7 +227,7 @@ export default function Auth() {
           />
         </View>
       ) : (
-        <View style={[styles.row, { gap: 3, justifyContent: 'flex-end', marginTop: 16 }]}>
+        <View style={[styles.row, { gap: 3, justifyContent: 'flex-end' }]}>
           <T>{step === 'login' ? 'Don’t have an account?' : 'Already registered?'}</T>
           <Btn
             title={step === 'login' ? 'Sign Up' : 'Login'}
