@@ -1,4 +1,4 @@
-import { csvFile, documentHtml, uniqueRows } from '../src/statement'
+import { csvFile, documentHtml, uniqueRows, matchesExport } from '../src/statement'
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }))
 test('reads quoted CSV, BOM, commas and embedded newlines', () => {
   expect(csvFile('\uFEFFDate,Amount,Note\r\n2026-01-01,1,"hello,\nworld"').count).toBe(1)
@@ -31,4 +31,20 @@ test('escapes formula prefixes even when a spreadsheet would evaluate a number',
   expect(csv).toContain("'=42")
   expect(csv).toContain("'  @SUM(A1)")
   expect(csv).not.toContain("'-12.50")
+})
+test('PDF needs the same unambiguous transaction references as the CSV', () => {
+  const second = { ...row, id: 'two', reference: 'B' }
+  const records = [row, second],
+    proof = { count: 2, references: ['B', row.reference] }
+  expect(matchesExport(records, proof)).toBe(true)
+  expect(matchesExport(records, { count: 2 })).toBe(false)
+  expect(matchesExport(records, { count: 2, references: ['B', 'different'] })).toBe(false)
+  expect(matchesExport([row, { ...second, id: row.id }], proof)).toBe(false)
+  expect(
+    matchesExport([row, { ...second, reference: row.reference }], {
+      count: 2,
+      references: [row.reference, row.reference],
+    }),
+  ).toBe(false)
+  expect(() => csvFile('Date,Amount,reference,Reference\n2026-01-01,100,a,b')).toThrow()
 })

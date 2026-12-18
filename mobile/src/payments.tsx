@@ -68,9 +68,15 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
       throw new InputError('Review is available for NGN only.')
     if (!eligible(kyc, salary))
       throw new InputError('Confirm your identity and active salary account first.')
-    if (rows(latest, 'runs').some((r) => ['processing', 'pending'].includes(str(r.status))))
+    if (
+      rows(latest, 'runs').some(
+        (r) => !['success', 'partial', 'failed', 'reversed', 'skipped'].includes(str(r.status)),
+      )
+    )
       throw new InputError('Check the pending run in History before continuing.')
     const wallet = walletId ? object(source) : undefined
+    if (wallet?.currency !== undefined && wallet.currency !== 'NGN')
+      throw new InputError('Review is available for NGN wallets only.')
     if (wallet && idOf(wallet) !== walletId) throw new Failure('format')
     const balance = wallet ? int(wallet.availableBalance) : int(object(salary).balance)
     if (!balance || balance < 0) throw new InputError('No confirmed available balance.')
@@ -105,10 +111,11 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
           }),
         )
         const details = object(r.run ?? r.transaction ?? r)
-        if (!str(details.id) && !str(details.reference)) throw new Failure('format')
+        idOf(details)
         return details
       })
       show(object(result))
+      block(!!(await load('unresolved.' + id).catch(() => true)))
       refresh()
     } catch (e) {
       check(undefined)
@@ -126,6 +133,7 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
     >
       {blocked ? (
         <>
+          {outcome && <Breakdown item={outcome} />}
           <T>{new Failure('pending').message}</T>
           <T>
             Review transactions and contact support if the result is unclear. Further transfers are
