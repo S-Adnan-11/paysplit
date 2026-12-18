@@ -6,7 +6,9 @@ PaySplit is an Android client for planning where a salary goes. A wallet keeps f
 
 [Tool choices](docs/tool-choices.md) · [API behaviour and limits](docs/implementation-constraints.md) · [Sandbox API](https://paysplit-be-dev-14573850302.europe-west1.run.app/docs)
 
-**Use dedicated sandbox accounts and approved synthetic data only.** Never enter real identity or banking details, upload a personal selfie or send real money. No standalone APK is published. The Android bundle has been exported on Windows. Native installation, authenticated responses and device behaviour still need verification.
+**Use dedicated sandbox accounts and approved synthetic data only.** Never enter real identity or banking details, upload a personal selfie or send real money.
+
+A locally signed release APK from `77225b2` installed and launched on an Android 14 x86_64 emulator. Checks covered login validation, signup and recovery navigation, hardware Back, offline and reconnect behaviour, and a cold restart. Physical phone testing and authenticated workflows remain open. No APK is published.
 
 ## Run on Android
 
@@ -20,15 +22,19 @@ Use Node 22.13.1 or a later 22.x LTS patch, npm (tested with 11.19.1), JDK 17 an
 | NDK | 27.1.12297006 |
 | CMake | 3.30.5 and 3.22.1 side by side. Worklets requests 3.22.1. |
 
-Start an Android emulator or connect a USB debugging device you control and authorise the computer. On Windows, use a short physical checkout path. A drive alias can cause React Native code generation to see two different roots for the same project.
+Start an Android emulator or connect a USB debugging device you control and authorise the computer.
+
+On Windows, keep the checkout short and use an SDK path without spaces. A drive alias can cause React Native code generation to see two roots for the same checkout. If CMake invokes `CLANG_~1.EXE` instead of `clang++.exe`, linking can fail with missing C++ symbols.
+
+If Ninja reports a filename longer than 260 characters, set `expo.android.cmakeObjectPathMax=248` in your local Gradle user properties for the build. This tells CMake to shorten generated object names. For a single Gradle invocation, pass `'-Pexpo.android.cmakeObjectPathMax=248'` in PowerShell.
 
 The commands below use Git Bash or another POSIX shell. In PowerShell, run `git switch feature/account-feedback` in the cloned repository if the `mobile` directory is missing, then continue with `cd mobile`.
 
 ```sh
 git clone https://github.com/S-Adnan-11/paysplit.git
 cd paysplit
-# To test the open account workflow before it lands on main
-if [ ! -d mobile ]; then git switch feature/account-feedback; fi
+# Use the current development branch until the mobile changes land on main
+git switch feature/dashboard-activity
 cd mobile
 npm ci
 npm run android
@@ -45,7 +51,7 @@ The API is fixed to `https://paysplit-be-dev-14573850302.europe-west1.run.app/ap
 | app/ | Expo Router screens and authenticated navigation |
 | src/api.ts, src/session.tsx | HTTPS requests, access expiry, storage and the query cache |
 | src/auth.tsx, src/kyc.tsx, src/media.tsx | Email verification, password changes and temporary captures |
-| src/dashboard.tsx, src/salary.tsx | Account summary, income and expected payday |
+| src/dashboard.tsx, src/cashFlow.ts, src/salary.tsx | Account summary, cash flow by period, income and expected payday |
 | src/destinations.tsx, src/rules.tsx | Wallets, bank resolution, rule editing and local drafts |
 | src/payments.tsx, src/guard.ts | Confirmed actions and recovery after a lost response |
 | src/activity.tsx, src/statement.ts, src/files.ts | History, statement checks, local PDF formatting and sharing |
@@ -71,6 +77,6 @@ npx expo export --platform android --max-workers 2
 
 The export creates the JavaScript bundle and assets in `dist/`. To test standalone behaviour locally, use `npx expo run:android --variant release` on an authorised device. The generated local signing configuration is for development only. Use a separate signing identity for distribution. Keep keys and APKs out of source control.
 
-If installation fails, check `adb devices`, the SDK path and accepted SDK licences. For Gradle download errors check connectivity to Google Maven, Maven Central and the Gradle plugin portal. On Windows, short checkout paths help native build tools. Check API reachability separately from Gradle.
+If installation fails, check `adb devices`, the SDK path and accepted SDK licences. For Gradle download errors check connectivity to Google Maven, Maven Central and the Gradle plugin portal. Check API reachability separately from Gradle.
 
 Report reproducible problems in [Issues](https://github.com/S-Adnan-11/paysplit/issues) with Android version, steps and expected behaviour. Omit account details, codes, screenshots of financial records and raw service logs. Include focused tests with changes. This repository has no project licence file. Dependencies retain their own terms.
