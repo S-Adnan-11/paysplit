@@ -28,7 +28,7 @@ On Windows, keep the checkout short and use an SDK path without spaces. A drive 
 
 If Ninja reports a filename longer than 260 characters, set `expo.android.cmakeObjectPathMax=248` in your local Gradle user properties for the build. This tells CMake to shorten generated object names. For a single Gradle invocation, pass `'-Pexpo.android.cmakeObjectPathMax=248'` in PowerShell.
 
-The commands below use Git Bash or another POSIX shell. In PowerShell, run `git switch feature/account-feedback` in the cloned repository if the `mobile` directory is missing, then continue with `cd mobile`.
+Use the same commands in PowerShell or Git Bash. If you already cloned the repository, run `git fetch origin` from its root and start at the `git switch` step below.
 
 ```sh
 git clone https://github.com/S-Adnan-11/paysplit.git
