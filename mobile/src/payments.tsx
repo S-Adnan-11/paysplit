@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import { View } from 'react-native'
 import { object, Data, Failure, str, int, Path, rows, idOf } from './api'
-import { reconcile } from './guard'
+import { priorRunsSettled, reconcile } from './guard'
 import { load, save, useRead, useSession } from './session'
 import { Btn, Field, T, Sheet, useAction, ErrorText, InputError, styles } from './ui'
 import { amount } from './salary'
 import { naira } from './money'
-import { allocation, eligible, label, list } from './ruleModel'
+import { allocation, eligible, label, list, reviewableRules } from './ruleModel'
 import { Breakdown } from './results'
 
 type Review = { balance: number; wallet?: Data; rules: Data[]; amount?: number }
@@ -68,11 +68,7 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
       throw new InputError('Review is available for NGN only.')
     if (!eligible(kyc, salary))
       throw new InputError('Confirm your identity and active salary account first.')
-    if (
-      rows(latest, 'runs').some(
-        (r) => !['success', 'partial', 'failed', 'reversed', 'skipped'].includes(str(r.status)),
-      )
-    )
+    if (!(await priorRunsSettled(rows(latest, 'runs'), (ref) => call(`/split-runs/${ref}`))))
       throw new InputError('Check the pending run in History before continuing.')
     const wallet = walletId ? object(source) : undefined
     if (wallet?.currency !== undefined && wallet.currency !== 'NGN')
@@ -84,12 +80,7 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
     if (value && value > balance)
       throw new InputError('Enter an amount within the available balance.')
     const rules = wallet ? [] : rows(source, 'rules')
-    if (
-      !wallet &&
-      (!rules.length ||
-        rules.length >= 100 ||
-        rules.some((r) => r.status !== 'active' || allocation(r) === 'Unavailable'))
-    )
+    if (!wallet && !reviewableRules(rules))
       throw new InputError('Unable to verify a complete set of active rules.')
     return { balance, wallet, rules, amount: value }
   }

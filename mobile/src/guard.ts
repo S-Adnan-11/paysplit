@@ -1,4 +1,4 @@
-import { Failure, idOf, object, str } from './api'
+import { Data, Failure, idOf, object, str } from './api'
 
 export function settled(value: unknown) {
   const row = object(value)
@@ -12,6 +12,19 @@ export function settled(value: unknown) {
         ['success', 'failed', 'reversed'].includes(str(object(t).status)),
       ))
   )
+}
+
+export async function priorRunsSettled(runs: Data[], detail: (id: string) => Promise<unknown>) {
+  for (const run of runs) {
+    if (run.status === 'skipped' && run.transactions === undefined) continue
+    if (run.status === 'partial' && run.transactions === undefined) {
+      // List responses may omit individual transfers. Only matching detail can resolve them.
+      const id = idOf(run)
+      const result = await detail(id)
+      if (idOf(result) !== id || !settled(result)) return false
+    } else if (!settled(run)) return false
+  }
+  return true
 }
 
 export function reconcile(marker: Marker, response: unknown) {
