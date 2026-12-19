@@ -20,16 +20,24 @@ export async function shareCopy(content: string, pdf: boolean) {
   if (!(await Sharing.isAvailableAsync())) throw new Failure('storage')
   temp.create({ intermediates: true, idempotent: true })
   const file = new File(temp, 'PaySplit-' + Date.now() + (pdf ? '.pdf' : '.csv'))
+  let printed: File | undefined
   try {
     if (pdf) {
       const out = await Print.printToFileAsync({ html: content })
-      new File(out.uri).move(file)
+      printed = new File(out.uri)
+      printed.move(file)
+      printed = undefined
     } else {
       file.create()
       file.write(content)
     }
     await Sharing.shareAsync(file.uri, { mimeType: pdf ? 'application/pdf' : 'text/csv' })
   } finally {
-    if (file.exists) file.delete()
+    try {
+      if (printed?.exists) printed.delete()
+    } catch {}
+    try {
+      if (file.exists) file.delete()
+    } catch {}
   }
 }

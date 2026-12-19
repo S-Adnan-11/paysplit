@@ -9,6 +9,12 @@ test('cash flow preserves signed kobo and gives both series one scale', () => {
   expect(cashFlow({ buckets: points })).toEqual({ points, peak: 608 })
   expect(cashFlow([])).toEqual({ points: [], peak: 0 })
   expect(cashFlow([{ month: 'Aug', wallets: 0, beneficiaries: 0 }]).points[0].label).toBe('Aug')
+  expect(cashFlow([{ date: '2026-12-18', wallets: 100, beneficiaries: 0 }]).points[0].label).toBe(
+    '2026-12-18',
+  )
+  expect(cashFlow([{ day: 'Dec 18', wallets: 0, beneficiaries: -50 }]).points[0].label).toBe(
+    'Dec 18',
+  )
 })
 test('incomplete periods and unsupported currencies cannot appear as zero balances', () => {
   const base = { label: 'May', wallets: 0, beneficiaries: 0 }

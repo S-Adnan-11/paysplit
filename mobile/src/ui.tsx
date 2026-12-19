@@ -157,7 +157,7 @@ export function Btn({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={ink} />
+        <ActivityIndicator color={disabled || plain || kind === 'soft' ? link : 'white'} />
       ) : (
         <>
           {icon}

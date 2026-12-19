@@ -1,5 +1,5 @@
 import { message, object, str } from './api'
-export type Resolution = { name?: string; error?: string; loading?: boolean }
+export type Resolution = { name?: string; bankName?: string; error?: string; loading?: boolean }
 export function bankLookup(report: (value: Resolution) => void) {
   let last: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -35,7 +35,11 @@ export function bankLookup(report: (value: Resolution) => void) {
           !str(result.accountName).trim()
         )
           report({ error: 'Check the returned account details.' })
-        else report({ name: str(result.accountName) })
+        else
+          report({
+            name: str(result.accountName),
+            ...(str(result.bankName).trim() ? { bankName: str(result.bankName).trim() } : {}),
+          })
       } catch (e) {
         if (!controller.signal.aborted) report({ error: message(e) })
       }

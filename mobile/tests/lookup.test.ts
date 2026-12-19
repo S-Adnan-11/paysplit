@@ -23,13 +23,14 @@ test('a late reply for a previous bank is ignored even if abort is unsupported',
   await jest.advanceTimersByTimeAsync(350)
   lookup.check('b', digits, true, async () => ({
     bankCode: 'b',
+    bankName: 'Example Bank',
     accountNumber: digits,
     accountName: 'Second',
   }))
   await jest.advanceTimersByTimeAsync(350)
   finish({ bankCode: 'a', accountNumber: digits, accountName: 'First' })
   await jest.advanceTimersByTimeAsync(1)
-  expect(report).toHaveBeenLastCalledWith({ name: 'Second' })
+  expect(report).toHaveBeenLastCalledWith({ name: 'Second', bankName: 'Example Bank' })
   lookup.check('b', '', true, jest.fn())
   expect(report).toHaveBeenLastCalledWith({})
 })
