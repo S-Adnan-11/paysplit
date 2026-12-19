@@ -1,0 +1,39 @@
+export function units(input: string, kind: 'fixed' | 'percentage' = 'fixed') {
+  const value = input.trim()
+  if (!/^(?:\d{1,14}|\d{1,3}(?:,\d{3}){1,4})(?:\.\d{1,2})?$/.test(value))
+    throw Error('Enter a positive amount with up to two decimal places.')
+  const [whole, fraction = ''] = value.replaceAll(',', '').split('.')
+  const result = Number(whole + fraction.padEnd(2, '0'))
+  if (!Number.isSafeInteger(result) || result < 1 || (kind === 'percentage' && result > 10000))
+    throw Error(kind === 'percentage' ? 'Enter 0.01 to 100 percent.' : 'Check the amount.')
+  return result
+}
+export function decimal(n: number) {
+  if (!Number.isSafeInteger(n)) throw Error('Invalid amount.')
+  const digits = String(Math.abs(n)).padStart(3, '0')
+  return (n < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+}
+export function naira(n?: number) {
+  if (n === undefined || !Number.isSafeInteger(n)) return 'Unavailable'
+  return '₦' + decimal(n).replace(/\B(?=(\d{3})+\.)/g, ',')
+}
+export function instruction(input: string, method: 'fixed' | 'percentage') {
+  const value = units(input, method)
+  return method === 'fixed' ? value : Number(decimal(value))
+}
+export function lagosDay(now: Date) {
+  return new Date(now.getTime() + 3600000).toISOString().slice(0, 10)
+}
+export function payday(day: number, now = new Date()) {
+  if (!Number.isInteger(day) || day < 1 || day > 31) throw Error('Choose a day from 1 to 31.')
+  const today = lagosDay(now)
+  const [year, month] = today.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const date = today.slice(0, 8) + String(Math.min(last, day)).padStart(2, '0')
+  return { date, overdue: date < today }
+}
+export function validDate(s: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const date = new Date(s + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(s)
+}
