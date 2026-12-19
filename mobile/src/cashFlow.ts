@@ -4,7 +4,8 @@ export function cashFlow(data: unknown) {
   const { currency } = object(data)
   if (currency !== undefined && currency !== 'NGN') throw new Failure('format')
   const points = rows(data, 'buckets').map((row) => {
-    const label = str(row.label).trim() || str(row.month).trim()
+    const label =
+      str(row.label).trim() || str(row.month).trim() || str(row.date).trim() || str(row.day).trim()
     const wallets = int(row.wallets)
     const beneficiaries = int(row.beneficiaries)
     if (

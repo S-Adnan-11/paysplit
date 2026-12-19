@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { useSession, useRead, load, save } from './session'
 import { object, int, str, rows, query } from './api'
 import { Sheet, Dots, Empty, tone, Btn, T, Read, styles, ink, blue, Icon, muted, paper } from './ui'
-import { naira, lagosDay } from './money'
+import { naira, lagosDay, activityDate } from './money'
 import { list } from './ruleModel'
 import { Entries } from './activity'
 const snapshot = z.object({
@@ -219,7 +219,7 @@ function Flow({ points, peak }: ReturnType<typeof cashFlow>) {
 }
 function NoticePages({ messages }: { messages: string[] }) {
   const [index, setIndex] = useState(0)
-  const width = useWindowDimensions().width - 84
+  const width = Math.max(1, useWindowDimensions().width - 84)
   if (!messages.length) return <T color="white">No notifications yet</T>
   return (
     <View style={{ gap: 8 }}>
@@ -227,7 +227,10 @@ function NoticePages({ messages }: { messages: string[] }) {
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+        onMomentumScrollEnd={(e) => {
+          const next = Math.round(e.nativeEvent.contentOffset.x / width)
+          setIndex(Math.max(0, Math.min(messages.length - 1, next)))
+        }}
       >
         {messages.map((message, i) => (
           <Pressable
@@ -324,7 +327,8 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
   ]
   const percent = int(object(object(setup.data).progress).percent)
   const partition = object(ngn ? stats.partition : undefined)
-  const checklist = list(object(setup.data).setupChecklist, 'steps')
+  const setupBody = object(setup.data)
+  const checklist = list(setupBody.setupChecklist ?? setupBody, 'steps')
   const actions = [
     { label: 'Salary income source', next: () => router.push('/income') },
     { label: 'Create a wallet', next: () => go(2, 'wallet') },
@@ -449,9 +453,10 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
           showsHorizontalScrollIndicator={false}
           snapToInterval={width + 12}
           decelerationRate="fast"
-          onMomentumScrollEnd={(e) =>
-            setPage(Math.round(e.nativeEvent.contentOffset.x / (width + 12)))
-          }
+          onMomentumScrollEnd={(e) => {
+            const next = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width + 12))
+            setPage(Math.max(0, Math.min(amounts.length - 1, next)))
+          }}
           style={{ marginTop: -70 }}
           contentContainerStyle={{ paddingHorizontal: 26, gap: 12 }}
         >
@@ -592,7 +597,12 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
               remainder={int(partition.remainder)}
               hidden={mask}
             />
-            {!!str(stats.nextSplitRun) && <T>Next expected split · {str(stats.nextSplitRun)}</T>}
+            {!!str(stats.nextSplitRun) && (
+              <T>
+                Next expected split ·{' '}
+                {activityDate(str(stats.nextSplitRun))?.label ?? str(stats.nextSplitRun)}
+              </T>
+            )}
           </View>
           {!mask && (
             <>

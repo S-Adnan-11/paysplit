@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PaySplit — Automated Salary Partitioning for Android</title>
+    <meta
+      name="description"
+      content="PaySplit is an Android client for planning and automating where your salary goes across internal wallets and external bank beneficiaries."
+    />
+    <link rel="icon" type="image/png" href="assets/mark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="hero-band">
+      <nav class="container nav" aria-label="Primary">
+        <a class="brand" href="#top">
+          <img src="assets/mark.png" alt="" width="32" height="32" />
+          <span>PaySplit</span>
+        </a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#install">Install</a>
+          <a href="https://github.com/S-Adnan-11/paysplit#readme" target="_blank" rel="noopener"
+            >Docs</a
+          >
+          <a href="https://github.com/S-Adnan-11/paysplit" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <a
+          class="btn btn-primary btn-sm"
+          href="https://github.com/S-Adnan-11/paysplit/releases/latest/download/paysplit.apk"
+          download="paysplit.apk"
+          >Download APK</a
+        >
+      </nav>
+
+      <div class="container hero" id="top">
+        <div class="hero-copy">
+          <p class="eyebrow">Android Assessment Sandbox · v1.1.0</p>
+          <h1>We automate salary partitions that ignite financial clarity.</h1>
+          <p class="lead">
+            Set fixed amounts or percentages for internal wallets and bank beneficiaries, review
+            allocations before dispatching, and reconcile every split outcome on Android.
+          </p>
+
+          <div class="store-row" role="group" aria-label="App distribution options">
+            <a
+              class="store-btn store-btn-active"
+              href="https://github.com/S-Adnan-11/paysplit/releases/latest/download/paysplit.apk"
+              download="paysplit.apk"
+            >
+              <span class="store-label">Direct Android Release</span>
+              <span class="store-name">Download APK</span>
+            </a>
+
+            <div class="store-btn store-btn-disabled" aria-disabled="true">
+              <span class="store-label">Google Play</span>
+              <span class="store-name">Not available yet</span>
+            </div>
+
+            <div class="store-btn store-btn-disabled" aria-disabled="true">
+              <span class="store-label">App Store</span>
+              <span class="store-name">Not available yet</span>
+            </div>
+          </div>
+
+          <p class="release-meta">
+            <strong>paysplit.apk</strong> · v1.1.0 (build 2) · ~73.5 MB · Android 7.0+ (API 24+,
+            <code>arm64-v8a</code> / <code>x86_64</code>) ·
+            <a
+              href="https://github.com/S-Adnan-11/paysplit/releases/latest/download/SHA256SUMS.txt"
+              target="_blank"
+              rel="noopener"
+              >SHA-256 Checksum</a
+            >
+            ·
+            <a
+              href="https://github.com/S-Adnan-11/paysplit/releases/latest"
+              target="_blank"
+              rel="noopener"
+              >Release Notes</a
+            >
+          </p>
+          <p class="sandbox-note">
+            <strong>Assessment Sandbox Notice:</strong> This build connects to a dedicated test
+            sandbox and uses test funds only. It is not a regulated production banking product.
+          </p>
+        </div>
+
+        <div class="hero-preview" aria-label="PaySplit mobile summary preview">
+          <div class="phone-frame">
+            <div class="phone-header">
+              <div class="phone-user">
+                <span class="avatar-dot" aria-hidden="true">P</span>
+                <div>
+                  <div class="phone-greeting">Salary Account</div>
+                  <div class="phone-sub">Nigeria · NGN (Kobo precision)</div>
+                </div>
+              </div>
+              <span class="pill-live">Sandbox</span>
+            </div>
+
+            <div class="balance-card">
+              <div class="card-kicker">Salary Account Balance</div>
+              <div class="card-amount">₦850,000.00</div>
+              <div class="card-foot">Dedicated NUBAN · Masking &amp; Copy supported</div>
+            </div>
+
+            <div class="partition-card">
+              <div class="partition-head">
+                <span>Salary Partition</span>
+                <span class="accent-text">72% allocated</span>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" style="width: 72%"></div>
+              </div>
+              <div class="partition-grid">
+                <div>
+                  <div class="mini-label">Wallets</div>
+                  <div class="mini-val">₦237,500.00</div>
+                </div>
+                <div>
+                  <div class="mini-label">Beneficiaries</div>
+                  <div class="mini-val">₦375,000.00</div>
+                </div>
+                <div>
+                  <div class="mini-label">Remainder</div>
+                  <div class="mini-val">₦237,500.00</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rule-row">
+              <div>
+                <div class="rule-title">Emergency Buffer</div>
+                <div class="rule-sub">Priority 1 · Wallet · Active</div>
+              </div>
+              <span class="rule-badge">₦150,000.00</span>
+            </div>
+            <div class="rule-row">
+              <div>
+                <div class="rule-title">Family Support</div>
+                <div class="rule-sub">Priority 2 · Beneficiary · Active</div>
+              </div>
+              <span class="rule-badge">15%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section" id="features">
+        <div class="container">
+          <h2>Built for predictable salary distribution</h2>
+          <p class="section-lead">
+            Every calculation uses integer minor units (kobo), explicit preflight checks, and
+            server-authoritative outcomes.
+          </p>
+          <div class="cards">
+            <article class="card">
+              <h3>Wallets &amp; Beneficiaries</h3>
+              <p>
+                Create goal-tracked internal wallets with accent colours, resolve Nigerian bank
+                accounts in real time, and manage paused or active destinations.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Priority Split Rules</h3>
+              <p>
+                Combine fixed NGN and percentage rules ordered by priority (1–100), save drafts
+                securely on-device, and review allocations before activating.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Safe Execution &amp; Offline Recovery</h3>
+              <p>
+                Disabling connectivity masks balances with a saved timestamp and blocks duplicate
+                writes. Interrupted requests require reconciliation against activity before retrying.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Statements, Receipts &amp; KYC</h3>
+              <p>
+                Filter transaction and split history by Lagos date, share verified CSV statements or
+                locally formatted PDF receipts, and complete step-by-step identity verification.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="install">
+        <div class="container install-grid">
+          <div>
+            <h2>Install on Android</h2>
+            <ol class="steps">
+              <li>
+                Download
+                <a
+                  href="https://github.com/S-Adnan-11/paysplit/releases/latest/download/paysplit.apk"
+                  download="paysplit.apk"
+                  >paysplit.apk</a
+                >
+                directly to your Android device (Android 7.0+ / API 24+).
+              </li>
+              <li>Open the file from your Downloads or Files app and allow installation.</li>
+              <li>
+                Verify the SHA-256 digest against
+                <a
+                  href="https://github.com/S-Adnan-11/paysplit/releases/latest/download/SHA256SUMS.txt"
+                  target="_blank"
+                  rel="noopener"
+                  >SHA256SUMS.txt</a
+                >
+                if checking integrity manually.
+              </li>
+              <li>
+                Sign in with a dedicated sandbox account or register with a test email address. Never
+                enter real identity documents or personal banking details.
+              </li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>Release &amp; Source Links</h3>
+            <ul class="link-list">
+              <li>
+                <a
+                  href="https://github.com/S-Adnan-11/paysplit/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                  >GitHub Release (v1.1.0)</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/S-Adnan-11/paysplit" target="_blank" rel="noopener"
+                  >Source Repository</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/S-Adnan-11/paysplit/blob/main/docs/tool-choices.md"
+                  target="_blank"
+                  rel="noopener"
+                  >Tool Choices</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/S-Adnan-11/paysplit/blob/main/docs/implementation-constraints.md"
+                  target="_blank"
+                  rel="noopener"
+                  >API Behaviour &amp; Constraints</a
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>PaySplit · Android Client (Assessment Sandbox)</span>
+        <span>
+          <a href="https://github.com/S-Adnan-11/paysplit" target="_blank" rel="noopener">GitHub</a>
+          ·
+          <a
+            href="https://github.com/S-Adnan-11/paysplit/releases/latest"
+            target="_blank"
+            rel="noopener"
+            >Releases</a
+          >
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

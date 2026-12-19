@@ -4,11 +4,11 @@ PaySplit is an Android client for planning where a salary goes. A wallet keeps f
 
 [![Expo SDK 58](https://img.shields.io/badge/Expo-58-000020?logo=expo)](https://docs.expo.dev/versions/v58.0.0/) [![React Native 0.88](https://img.shields.io/badge/React_Native-0.88-20232a?logo=react)](https://reactnative.dev/) [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[Tool choices](docs/tool-choices.md) · [API behaviour and limits](docs/implementation-constraints.md) · [Sandbox API](https://paysplit-be-dev-14573850302.europe-west1.run.app/docs)
+[Website](https://paysplit.devs.surf) ([GitHub Pages fallback](https://s-adnan-11.github.io/paysplit/)) · [Download paysplit.apk](https://github.com/S-Adnan-11/paysplit/releases/latest/download/paysplit.apk) · [Release v1.1.0](https://github.com/S-Adnan-11/paysplit/releases/tag/v1.1.0) · [Tool choices](docs/tool-choices.md) · [API behaviour and limits](docs/implementation-constraints.md) · [Sandbox API](https://paysplit-be-dev-14573850302.europe-west1.run.app/docs)
 
 **Use dedicated sandbox accounts and approved synthetic data only.** Never enter real identity or banking details, upload a personal selfie or send real money.
 
-A locally signed release APK from `77225b2` installed and launched on an Android 14 x86_64 emulator. Checks covered login validation, signup and recovery navigation, hardware Back, offline and reconnect behaviour, and a cold restart. Physical phone testing and authenticated workflows remain open. No APK is published.
+Release `v1.1.0` (`versionCode` 2) builds on the `0f203f2` Android 14 emulator-verified candidate (in-place update, signed-out navigation, blank-form validation, hardware Back clearing recovery errors, airplane-mode offline/reconnect handling and cold restart). Physical-phone OTP verification and live authenticated flows remain under active testing against the sandbox.
 
 ## Run on Android
 
@@ -28,14 +28,11 @@ On Windows, keep the checkout short and use an SDK path without spaces. A drive 
 
 If Ninja reports a filename longer than 260 characters, set `expo.android.cmakeObjectPathMax=248` in your local Gradle user properties for the build. This tells CMake to shorten generated object names. For a single Gradle invocation, pass `'-Pexpo.android.cmakeObjectPathMax=248'` in PowerShell.
 
-The commands below use Git Bash or another POSIX shell. In PowerShell, run `git switch feature/account-feedback` in the cloned repository if the `mobile` directory is missing, then continue with `cd mobile`.
+Use the same commands in PowerShell or Git Bash. If you already cloned the repository, run `git fetch origin` from its root and start at the `git switch` step below.
 
 ```sh
 git clone https://github.com/S-Adnan-11/paysplit.git
-cd paysplit
-# Use the current development branch until the mobile changes land on main
-git switch feature/dashboard-activity
-cd mobile
+cd paysplit/mobile
 npm ci
 npm run android
 ```
@@ -46,16 +43,17 @@ The API is fixed to `https://paysplit-be-dev-14573850302.europe-west1.run.app/ap
 
 ## How the app fits together
 
-| Location inside mobile | Responsibility |
+| Location | Responsibility |
 | --- | --- |
-| app/ | Expo Router screens and authenticated navigation |
-| src/api.ts, src/session.tsx | HTTPS requests, access expiry, storage and the query cache |
-| src/auth.tsx, src/kyc.tsx, src/media.tsx | Email verification, password changes and temporary captures |
-| src/dashboard.tsx, src/cashFlow.ts, src/salary.tsx | Account summary, cash flow by period, income and expected payday |
-| src/destinations.tsx, src/rules.tsx | Wallets, bank resolution, rule editing and local drafts |
-| src/payments.tsx, src/guard.ts | Confirmed actions and recovery after a lost response |
-| src/activity.tsx, src/statement.ts, src/files.ts | History, statement checks, local PDF formatting and sharing |
-| tests/ | Isolated contract, component and arithmetic tests |
+| mobile/app/ | Expo Router screens and authenticated navigation |
+| mobile/src/api.ts, mobile/src/session.tsx | HTTPS requests, access expiry, storage and the query cache |
+| mobile/src/auth.tsx, mobile/src/kyc.tsx, mobile/src/media.tsx | Email verification, password changes and temporary captures |
+| mobile/src/dashboard.tsx, mobile/src/cashFlow.ts, mobile/src/salary.tsx | Account summary, cash flow by period, income and expected payday |
+| mobile/src/destinations.tsx, mobile/src/rules.tsx | Wallets, bank resolution, rule editing and local drafts |
+| mobile/src/payments.tsx, mobile/src/guard.ts | Confirmed actions and recovery after a lost response |
+| mobile/src/activity.tsx, mobile/src/statement.ts, mobile/src/files.ts | History, statement checks, local PDF formatting and sharing |
+| mobile/tests/ | Isolated contract, component and arithmetic tests |
+| landing/ | Static GitHub Pages landing site and download page |
 
 Screen state holds unsent inputs. TanStack Query keeps server reads in memory. Remembered sessions with known expiry, a small dated balance summary, the selected tab, a rule draft and unresolved action markers use SecureStore. Signing out clears personal state, even if remote revocation fails. A pending transfer marker stays scoped to the account to prevent blind retries.
 
@@ -78,5 +76,7 @@ npx expo export --platform android --max-workers 2
 The export creates the JavaScript bundle and assets in `dist/`. To test standalone behaviour locally, use `npx expo run:android --variant release` on an authorised device. The generated local signing configuration is for development only. Use a separate signing identity for distribution. Keep keys and APKs out of source control.
 
 If installation fails, check `adb devices`, the SDK path and accepted SDK licences. For Gradle download errors check connectivity to Google Maven, Maven Central and the Gradle plugin portal. Check API reachability separately from Gradle.
+
+If login stays disabled on Wi-Fi, check whether Android reports internet access. An unvalidated connection keeps submissions disabled. Reconnect or switch networks, then check that the offline banner disappears before retrying.
 
 Report reproducible problems in [Issues](https://github.com/S-Adnan-11/paysplit/issues) with Android version, steps and expected behaviour. Omit account details, codes, screenshots of financial records and raw service logs. Include focused tests with changes. This repository has no project licence file. Dependencies retain their own terms.

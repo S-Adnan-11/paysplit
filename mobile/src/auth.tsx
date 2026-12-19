@@ -1,6 +1,7 @@
-import { useEffect, useState, useRef } from 'react'
+import { ComponentRef, useCallback, useEffect, useState, useRef } from 'react'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useForm, Controller } from 'react-hook-form'
-import { View, BackHandler, TextInput, StyleSheet } from 'react-native'
+import { View, BackHandler, Pressable, TextInput, StyleSheet } from 'react-native'
 import { z } from 'zod'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { Failure, int, object, request, str, unwrap, Path } from './api'
@@ -47,8 +48,13 @@ type Fields = {
   code: string
 }
 const empty = { firstName: '', lastName: '', email: '', password: '', confirm: '', code: '' }
+export function authTopPadding(top: number, hasBack: boolean) {
+  // The header spacing includes the status bar. Keep the tap target below any cutout.
+  return Math.max(4, (hasBack ? 79 : 73) - top)
+}
 export default function Auth() {
   usePreventScreenCapture()
+  const { top } = useSafeAreaInsets()
   const { online, enter, notice } = useSession()
   const [step, set] = useState<Step>('login'),
     [remember, toggle] = useState(false),
@@ -57,7 +63,9 @@ export default function Auth() {
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
   const [feedback, say] = useState('')
-  const { control, handleSubmit, reset, getValues } = useForm<Fields>({ defaultValues: empty })
+  const { control, handleSubmit, reset, getValues, setValue } = useForm<Fields>({
+    defaultValues: empty,
+  })
   const setup = useRef(''),
     work = useAction()
   const otp = step === 'verify' || step === 'resetCode'
@@ -68,26 +76,25 @@ export default function Auth() {
     const clock = setInterval(() => tick(Date.now()), 1000)
     return () => clearInterval(clock)
   }, [wait])
-  function go(next: Step, email = getValues('email').trim()) {
-    if (next !== 'create') setup.current = ''
-    reset({ ...empty, email })
-    work.setError('')
-    set(next)
-    say('')
-  }
+  const { setError } = work
+  const go = useCallback(
+    (next: Step, email = getValues('email').trim()) => {
+      if (next !== 'create') setup.current = ''
+      reset({ ...empty, email })
+      setError('')
+      set(next)
+      say('')
+    },
+    [getValues, reset, setError],
+  )
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (step === 'login') return false
-      if (!work.busy) {
-        setup.current = ''
-        reset(empty)
-        set('login')
-        say('')
-      }
+      if (!work.busy) go('login', '')
       return true
     })
     return () => listener.remove()
-  }, [step, reset, work.busy])
+  }, [step, go, work.busy])
   function cooldown(seconds = 0) {
     tick(Date.now())
     untilSet(Date.now() + 1000 * seconds)
@@ -191,7 +198,14 @@ export default function Auth() {
         name={name}
         render={({ field }) =>
           name === 'code' ? (
-            <Code value={field.value} onChange={field.onChange} disabled={work.busy} />
+            <Code
+              value={field.value}
+              onChange={(next) => {
+                if (work.error) setError('')
+                field.onChange(next)
+              }}
+              disabled={work.busy}
+            />
           ) : (
             <Field
               label={label}
@@ -209,10 +223,11 @@ export default function Auth() {
       />
     )
   }
+  const hasBack = step !== 'login' && step !== 'signup'
   return (
-    <Page key={step}>
-      {step !== 'login' && step !== 'signup' ? (
-        <View style={{ alignSelf: 'flex-start', marginTop: 10, marginBottom: 16 }}>
+    <Page key={step} topPadding={authTopPadding(top, hasBack)}>
+      {hasBack ? (
+        <View style={{ alignSelf: 'flex-start', marginBottom: 16 }}>
           <Back
             onPress={() => {
               if (!work.busy)
@@ -221,7 +236,7 @@ export default function Auth() {
           />
         </View>
       ) : (
-        <View style={[styles.row, { gap: 3, justifyContent: 'flex-end', marginTop: 16 }]}>
+        <View style={[styles.row, { gap: 3, justifyContent: 'flex-end' }]}>
           <T>{step === 'login' ? 'Don’t have an account?' : 'Already registered?'}</T>
           <Btn
             title={step === 'login' ? 'Sign Up' : 'Login'}
@@ -237,7 +252,9 @@ export default function Auth() {
         </T>
         <T center color={muted}>
           {otp
-            ? 'Enter the six-digit code sent to your email.'
+            ? getValues('email').trim()
+              ? 'Enter the six-digit code sent to ' + getValues('email').trim() + '.'
+              : 'Enter the six-digit code sent to your email.'
             : step === 'login'
               ? 'Enter your details to log in to your account'
               : creating
@@ -280,6 +297,7 @@ export default function Auth() {
               await post(step === 'verify' ? '/auth/email/resend' : '/auth/password/forgot', {
                 email: getValues('email').trim(),
               })
+              setValue('code', '')
               say('Check your email for a code.')
             })
           }
@@ -308,7 +326,10 @@ export default function Auth() {
     </Page>
   )
 }
-function Code({
+export function normalizeCode(raw: string) {
+  return raw.replace(/\D/g, '').slice(0, 6)
+}
+export function Code({
   value,
   onChange,
   disabled,
@@ -317,50 +338,95 @@ function Code({
   onChange: (v: string) => void
   disabled: boolean
 }) {
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null)
   const [focused, set] = useState(false)
   return (
-    <View style={{ marginHorizontal: 8 }}>
+    <Pressable
+      accessible={false}
+      disabled={disabled}
+      onPress={() => inputRef.current?.focus()}
+      style={otpStyles.wrapper}
+    >
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
-        style={[styles.row, { gap: 9, justifyContent: 'center' }]}
+        style={otpStyles.slots}
       >
-        {Array.from({ length: 6 }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              flex: 1,
-              maxWidth: 50,
-              backgroundColor: 'white',
-              borderColor: focused && i === Math.min(value.length, 5) ? blue : '#E1E8EF',
-              borderWidth: 1,
-              borderRadius: 8,
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: 48,
-            }}
-          >
-            <T bold size={18} color={tone.navy}>
-              {value[i] || ''}
-            </T>
-          </View>
-        ))}
+        {Array.from({ length: 6 }, (_, i) => {
+          const active = focused && i === Math.min(value.length, 5)
+          return (
+            <View key={i} style={[otpStyles.slot, active && otpStyles.slotActive]}>
+              <T bold size={18} color={tone.navy}>
+                {value[i] || ''}
+              </T>
+            </View>
+          )
+        })}
       </View>
       <TextInput
-        style={[StyleSheet.absoluteFill, { color: 'transparent' }]}
+        ref={inputRef}
+        style={[StyleSheet.absoluteFill, otpStyles.hiddenInput]}
         accessibilityLabel="Verification code"
+        accessibilityHint="Enter the six-digit code sent to your email."
+        accessibilityState={{ disabled }}
         keyboardType="number-pad"
+        inputMode="numeric"
+        textContentType="oneTimeCode"
+        autoComplete="one-time-code"
+        importantForAutofill="yes"
+        autoCorrect={false}
+        autoCapitalize="none"
+        spellCheck={false}
+        underlineColorAndroid="transparent"
+        caretHidden
+        cursorColor="transparent"
+        selectionColor="transparent"
+        contextMenuHidden={false}
         value={value}
         editable={!disabled}
-        autoComplete="off"
-        importantForAutofill="no"
-        caretHidden
-        selectionColor="transparent"
-        onChangeText={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
+        onChangeText={(v) => onChange(normalizeCode(v))}
         onFocus={() => set(true)}
         onBlur={() => set(false)}
       />
-    </View>
+    </Pressable>
   )
 }
+const otpStyles = StyleSheet.create({
+  wrapper: {
+    marginHorizontal: 8,
+    minHeight: 48,
+    position: 'relative',
+  },
+  slots: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 9,
+    justifyContent: 'center',
+  },
+  slot: {
+    flex: 1,
+    maxWidth: 50,
+    backgroundColor: 'white',
+    borderColor: '#E1E8EF',
+    borderWidth: 1,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+  },
+  slotActive: {
+    borderColor: blue,
+  },
+  hiddenInput: {
+    zIndex: 1,
+    opacity: 0,
+    color: 'transparent',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    margin: 0,
+    fontSize: 16,
+    includeFontPadding: false,
+  },
+})

@@ -46,3 +46,15 @@ test('aborts a slow read', async () => {
   )
   await expect(request('/health', { timeout: 5 })).rejects.toMatchObject({ kind: 'timeout' })
 })
+test.each([
+  [409, 'SALARY_ACCOUNT_IDENTITY_NOT_NEEDED', 'already active'],
+  [422, 'INVALID_PHONE', 'phone number'],
+  [422, 'INVALID_CATEGORY', 'category'],
+  [404, 'SPLIT_RUN_NOT_FOUND', 'split run'],
+])('maps documented HTTP %i error code %s', async (status, code, snippet) => {
+  reply(status, JSON.stringify({ code }))
+  const error = await request('/health').catch((e) => e)
+  expect(error).toBeInstanceOf(Failure)
+  expect((error as Failure).code).toBe(code)
+  expect((error as Failure).message).toContain(snippet)
+})
