@@ -16,7 +16,9 @@ import {
   Page,
   Pick,
   Read,
+  styles,
   T,
+  tone,
   useAction,
 } from './ui'
 import { list } from './ruleModel'
@@ -147,12 +149,35 @@ export default function Kyc() {
             </Read>
           )}
           {step === 'profile' && (
-            <Field
-              label={'Mobile Phone Number ' + str(selected?.dialCode)}
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={type}
-            />
+            <View style={{ gap: 6 }}>
+              {!!str(selected?.dialCode) && (
+                <View style={[styles.row, { gap: 8 }]}>
+                  <View
+                    style={{
+                      backgroundColor: tone.ice,
+                      borderColor: '#D6EDFD',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                    }}
+                  >
+                    <T bold color={tone.navy}>
+                      {str(selected?.dialCode)}
+                    </T>
+                  </View>
+                  <T size={12} color={muted}>
+                    Local or international format for {str(selected?.name)}.
+                  </T>
+                </View>
+              )}
+              <Field
+                label="Mobile Phone Number"
+                keyboardType="phone-pad"
+                value={phone}
+                onChangeText={type}
+              />
+            </View>
           )}
           {step === 'identity' && (
             <>
@@ -171,7 +196,7 @@ export default function Kyc() {
                   value={number}
                   keyboardType="number-pad"
                   maxLength={11}
-                  onChangeText={enter}
+                  onChangeText={(v) => enter(v.replace(/\D/g, '').slice(0, 11))}
                   secret
                 />
               ) : method ? (

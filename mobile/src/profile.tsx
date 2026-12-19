@@ -2,6 +2,7 @@ import { dateHeading, notificationState } from './notifications'
 import { Fragment, useState } from 'react'
 import {
   ChevronRight,
+  Copy,
   Landmark,
   Bell,
   KeyRound,
@@ -11,7 +12,8 @@ import {
   BriefcaseBusiness,
   UserRound,
 } from 'lucide-react-native'
-import { View, Pressable, Switch } from 'react-native'
+import { Image, View, Pressable, Switch } from 'react-native'
+import * as Clipboard from 'expo-clipboard'
 import { File } from 'expo-file-system'
 import { router } from 'expo-router'
 import { usePreventScreenCapture } from 'expo-screen-capture'
@@ -320,8 +322,14 @@ export function Profile() {
   const profile = useRead('/users/me/profile'),
     [modal, show] = useState(''),
     [photo, attach] = useState<File>(),
+    [copiedId, setCopiedId] = useState(false),
     work = useAction()
-  const user = object(object(profile.data).user ?? profile.data)
+  const payload = object(profile.data)
+  const user = object(payload.user ?? profile.data)
+  const accountId = str(user.accountId) || str(payload.accountId)
+  const tier = str(user.tier) || str(payload.tier)
+  const rawAvatar = str(user.profileImageUrl) || str(payload.profileImageUrl)
+  const avatar = /^https:\/\//i.test(rawAvatar) ? rawAvatar : ''
   function close() {
     show('')
     attach(undefined)
@@ -361,24 +369,68 @@ export function Profile() {
     <Page title="Profile">
       <Read state={profile}>
         {() => (
-          <Pressable
-            style={[styles.box, styles.row]}
-            accessibilityLabel="Personal details"
-            accessibilityRole="button"
-            onPress={() => show('Personal details')}
-          >
-            <View style={{ backgroundColor: tone.ice, padding: 13, borderRadius: 26 }}>
-              <UserRound color={blue} size={24} />
-            </View>
-            <View style={{ gap: 4, flex: 1 }}>
-              <T bold>
-                {[str(user.firstName), str(user.lastName)].filter(Boolean).join(' ') ||
-                  'Personal details'}
-              </T>
-              {!!str(user.email) && <T color={muted}>{str(user.email)}</T>}
-            </View>
-            <ChevronRight size={19} color={muted} />
-          </Pressable>
+          <View style={[styles.box, { gap: 10 }]}>
+            <Pressable
+              style={styles.row}
+              accessibilityLabel="Personal details"
+              accessibilityRole="button"
+              onPress={() => show('Personal details')}
+            >
+              {avatar ? (
+                <Image
+                  source={{ uri: avatar }}
+                  accessibilityLabel="Profile photo"
+                  style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: tone.ice }}
+                />
+              ) : (
+                <View style={{ backgroundColor: tone.ice, padding: 13, borderRadius: 26 }}>
+                  <UserRound color={blue} size={24} />
+                </View>
+              )}
+              <View style={{ gap: 4, flex: 1 }}>
+                <T bold>
+                  {[str(user.firstName), str(user.lastName)].filter(Boolean).join(' ') ||
+                    'Personal details'}
+                </T>
+                {!!str(user.email) && <T color={muted}>{str(user.email)}</T>}
+                {!!tier && (
+                  <T size={12} color={tone.navy}>
+                    {tier}
+                  </T>
+                )}
+              </View>
+              <ChevronRight size={19} color={muted} />
+            </Pressable>
+            {!!accountId && (
+              <View
+                style={[
+                  styles.spread,
+                  { borderTopWidth: 1, borderColor: tone.faint, paddingTop: 8 },
+                ]}
+              >
+                <T size={12} color={muted}>
+                  Account ID · {accountId}
+                </T>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Copy account ID"
+                  hitSlop={8}
+                  style={[styles.row, { gap: 4, minHeight: 44, paddingHorizontal: 6 }]}
+                  onPress={() =>
+                    work.run(async () => {
+                      await Clipboard.setStringAsync(accountId)
+                      setCopiedId(true)
+                    })
+                  }
+                >
+                  <Copy size={14} color={tone.navy} />
+                  <T size={12} color={tone.navy}>
+                    {copiedId ? 'Copied' : 'Copy'}
+                  </T>
+                </Pressable>
+              </View>
+            )}
+          </View>
         )}
       </Read>
       <T size={16} bold>

@@ -118,9 +118,10 @@ function WalletCards({ items, open }: { items: Data[]; open: (id: string) => voi
         decelerationRate="fast"
         style={{ marginRight: -16, flexGrow: 0 }}
         contentContainerStyle={{ gap: 16, paddingRight: 38 }}
-        onMomentumScrollEnd={(e) =>
-          setIndex(Math.round(e.nativeEvent.contentOffset.x / (width + 16)))
-        }
+        onMomentumScrollEnd={(e) => {
+          const next = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width + 16))
+          setIndex(Math.max(0, Math.min(items.length - 1, next)))
+        }}
       >
         {items.map((r) => {
           const balance = int(r.balance),
@@ -571,11 +572,18 @@ function Form({
       else close()
     })
   }
-  const colors = Array.isArray(accents.data)
+  const accentItems = Array.isArray(accents.data)
     ? accents.data
-        .map((c) => str(c) || str(object(c).value))
-        .filter((c) => Object.hasOwn(accentsByName, c))
-    : []
+    : list(
+        object(accents.data).colors ??
+          object(accents.data).accentColors ??
+          object(accents.data).items ??
+          accents.data,
+        'colors',
+      )
+  const colors = accentItems
+    .map((c) => str(c) || str(object(c).value) || str(object(c).name))
+    .filter((c) => Object.hasOwn(accentsByName, c))
   if (done) return <T>Saved. Close and select the destination to continue.</T>
   return (
     <>
@@ -647,13 +655,18 @@ function Form({
                 maxLength={10}
                 value={accountNumber}
                 onChangeText={(v) => {
-                  verify(bankCode, v)
-                  number(v)
+                  const digits = v.replace(/\D/g, '').slice(0, 10)
+                  verify(bankCode, digits)
+                  number(digits)
                 }}
                 secret
               />
               {(matching.loading || matching.name || matching.error) && (
-                <T>{matching?.name || matching?.error || 'Checking account…'}</T>
+                <T color={matching.error ? tone.danger : matching.name ? tone.success : muted}>
+                  {matching.name
+                    ? [matching.name, matching.bankName].filter(Boolean).join(' · ')
+                    : matching.error || 'Checking account…'}
+                </T>
               )}
               {matching?.error && (
                 <Btn

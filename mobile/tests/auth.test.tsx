@@ -200,6 +200,7 @@ test('password recovery OTP uses the same hidden backing input and submits reset
   await fireEvent.press(screen.getByText('Forgot password'))
   await fireEvent.press(screen.getByRole('button', { name: 'Send code' }))
   const input = await screen.findByLabelText('Verification code')
+  expect(screen.getByText('Enter the six-digit code sent to recover@example.invalid.')).toBeTruthy()
   expect(StyleSheet.flatten(input.props.style).opacity).toBe(0)
   await fireEvent.changeText(input, '007654')
   await fireEvent.press(screen.getByRole('button', { name: 'Verify' }))

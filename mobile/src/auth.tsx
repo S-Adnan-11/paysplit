@@ -252,7 +252,9 @@ export default function Auth() {
         </T>
         <T center color={muted}>
           {otp
-            ? 'Enter the six-digit code sent to your email.'
+            ? getValues('email').trim()
+              ? 'Enter the six-digit code sent to ' + getValues('email').trim() + '.'
+              : 'Enter the six-digit code sent to your email.'
             : step === 'login'
               ? 'Enter your details to log in to your account'
               : creating

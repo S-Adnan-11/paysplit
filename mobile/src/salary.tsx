@@ -6,7 +6,22 @@ import { router } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import { Data, object, int, str } from './api'
 import { useRead, useSession } from './session'
-import { T, Btn, Page, Field, Read, InputError, useAction, ErrorText } from './ui'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Copy } from 'lucide-react-native'
+import {
+  T,
+  Btn,
+  Page,
+  Field,
+  Read,
+  InputError,
+  useAction,
+  ErrorText,
+  Icon,
+  muted,
+  styles,
+  tone,
+} from './ui'
 import { units, decimal, naira, payday } from './money'
 export function amount(text: string) {
   try {
@@ -55,7 +70,7 @@ function IncomeForm({ data }: { data: Data }) {
         keyboardType="number-pad"
         maxLength={2}
         value={day}
-        onChangeText={setDay}
+        onChangeText={(v) => setDay(v.replace(/\D/g, '').slice(0, 2))}
       />
       {date && (
         <T>
@@ -95,14 +110,16 @@ export function Salary() {
   const salary = useRead('/salary-account'),
     income = useRead('/setup/income'),
     [show, set] = useState(false),
+    [copied, setCopied] = useState(false),
     work = useAction()
   return (
-    <Page title="Salary account">
+    <Page title="Account Details">
       <Read state={salary}>
         {(x) => {
           const a = object(x),
             number = str(a.accountNumber),
             bank = str(a.bankName),
+            accountName = str(a.accountName),
             canShare =
               a.status === 'active' &&
               !!number &&
@@ -113,43 +130,88 @@ export function Salary() {
               !salary.isFetching
           return (
             <>
-              <T bold size={22}>
-                {naira(int(a.balance))}
-              </T>
-              <T>{str(a.status).replaceAll('_', ' ') || 'Status unavailable'}</T>
-              {canShare && (
-                <>
-                  <T>
-                    {bank} · {show ? number : '••••' + number.slice(-4)}
+              <LinearGradient
+                colors={[tone.ice, 'white']}
+                style={[styles.box, { borderWidth: 1, borderColor: '#D6EDFD' }]}
+              >
+                <View style={styles.spread}>
+                  <T color={muted}>Salary Account Balance</T>
+                  <T size={12} color={a.status === 'active' ? tone.success : muted}>
+                    {str(a.status).replaceAll('_', ' ') || 'Status unavailable'}
                   </T>
-                  <Btn
-                    kind="link"
-                    title={show ? 'Hide details' : 'Show details'}
-                    onPress={() => set(!show)}
-                  />
-                  {show && (
-                    <>
-                      <Btn
-                        kind="soft"
-                        title="Copy number"
-                        onPress={() =>
-                          work.run(async () => {
-                            await Clipboard.setStringAsync(number)
-                          })
-                        }
-                      />
+                </View>
+                <T bold size={26}>
+                  {naira(int(a.balance))}
+                </T>
+                {canShare && (
+                  <View
+                    style={{ gap: 8, borderTopWidth: 1, borderColor: '#E1EEF8', paddingTop: 12 }}
+                  >
+                    <View style={styles.spread}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <T size={12} color={muted}>
+                          Account Number
+                        </T>
+                        <T bold size={20}>
+                          {show ? number : '••••••' + number.slice(-4)}
+                        </T>
+                      </View>
+                      {show && (
+                        <Icon
+                          label="Copy account number"
+                          onPress={() =>
+                            work.run(async () => {
+                              await Clipboard.setStringAsync(number)
+                              setCopied(true)
+                            })
+                          }
+                        >
+                          <Copy size={18} color={tone.navy} />
+                        </Icon>
+                      )}
+                    </View>
+                    {!!accountName && (
+                      <View style={{ gap: 2 }}>
+                        <T size={12} color={muted}>
+                          Account Name
+                        </T>
+                        <T bold>{accountName}</T>
+                      </View>
+                    )}
+                    <View style={{ gap: 2 }}>
+                      <T size={12} color={muted}>
+                        Bank Name
+                      </T>
+                      <T bold>{bank}</T>
+                    </View>
+                    {copied && (
+                      <T size={12} color={tone.success}>
+                        Account number copied.
+                      </T>
+                    )}
+                    <Btn
+                      kind="link"
+                      title={show ? 'Hide details' : 'Show details'}
+                      onPress={() => {
+                        set(!show)
+                        setCopied(false)
+                      }}
+                    />
+                    {show && (
                       <Btn
                         title="Share account details"
                         onPress={() =>
                           work.run(async () => {
-                            await Share.share({ message: bank + ' · ' + number })
+                            await Share.share({
+                              message: [accountName, bank, number].filter(Boolean).join(' · '),
+                            })
                           })
                         }
                       />
-                    </>
-                  )}
-                </>
-              )}
+                    )}
+                  </View>
+                )}
+              </LinearGradient>
               {a.actionRequired === 'add_bvn_or_nin' ? (
                 <Btn title="Add BVN or NIN" onPress={() => router.push('/kyc')} />
               ) : a.status === 'not_issued' ? (
