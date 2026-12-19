@@ -8,7 +8,7 @@ PaySplit is an Android client for planning where a salary goes. A wallet keeps f
 
 **Use dedicated sandbox accounts and approved synthetic data only.** Never enter real identity or banking details, upload a personal selfie or send real money.
 
-A locally signed release APK from `6aa2d94` updated the earlier `77225b2` build on an Android 14 x86_64 emulator. Checks covered signed-out navigation, blank-form validation, hardware Back and clearing recovery errors. Physical phone testing and authenticated workflows remain open. No APK is published.
+A locally signed release APK from `3d653c6` updated the earlier `6aa2d94` build in place on an Android 14 x86_64 emulator. Checks covered signed-out navigation, blank-form validation, hardware Back clearing recovery errors, airplane-mode offline/reconnect handling and cold restart. Physical phone retesting of the updated verification-code input and authenticated workflows remain open. No APK is published.
 
 ## Run on Android
 
