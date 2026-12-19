@@ -286,6 +286,7 @@ export function Destinations({ start }: { start?: string }) {
           const items = rows(x, group).filter(
             (i) => !wallet || label(i).toLowerCase().includes(search.toLowerCase()),
           )
+          items.forEach(idOf)
           if (wallet)
             return items.length ? (
               <WalletCards key={search} items={items} open={open} />

@@ -60,6 +60,34 @@ export function allocation(r: Data) {
   if (r.method === 'percentage') return String(r.value) + '%'
   return r.method === 'fixed' ? naira(int(r.value)) : 'Unavailable'
 }
+export function reviewableRules(rules: Data[]) {
+  if (!rules.length || rules.length >= 100) return false
+  const seen = new Set<string>()
+  try {
+    for (const rule of rules) {
+      const id = idOf(rule)
+      const priority = int(rule.priority)
+      if (
+        seen.has(id) ||
+        !str(rule.name).trim() ||
+        rule.status !== 'active' ||
+        !priority ||
+        priority < 1 ||
+        priority > 100 ||
+        typeof rule.value !== 'number' ||
+        rule.value <= 0
+      )
+        return false
+      if (rule.method === 'percentage') units(String(rule.value), 'percentage')
+      else if (rule.method !== 'fixed' || !Number.isSafeInteger(rule.value)) return false
+      seen.add(id)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function list(data: unknown, key: string) {
   try {
     return rows(data, key)
