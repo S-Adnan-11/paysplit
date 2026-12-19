@@ -3,13 +3,14 @@ import { Capture } from '../src/media'
 jest.setTimeout(60000)
 const mockSession = { active: true }
 const mockPermission = { granted: false, canAskAgain: true }
-const mockAsk = jest.fn()
+const mockAsk = jest.fn(),
+  mockCheck = jest.fn(async () => mockPermission)
 jest.mock('expo-camera', () => ({
   CameraView: () => {
     const View = jest.requireActual('react-native').View
     return <View testID="camera" />
   },
-  useCameraPermissions: () => [mockPermission, mockAsk],
+  useCameraPermissions: () => [mockPermission, mockAsk, mockCheck],
 }))
 jest.mock('expo-image-manipulator', () => ({}))
 jest.mock('expo-image-picker', () => ({}))
@@ -39,4 +40,22 @@ test('permission is requested on demand and the camera stops while backgrounded'
   await fireEvent.press(screen.getByText('Cancel'))
   expect(screen.queryByTestId('camera')).toBeNull()
   expect(screen.queryByText('Choose an image')).toBeNull()
+})
+test('returning from permission settings checks access without prompting again', async () => {
+  const { Linking } = jest.requireActual('react-native')
+  const opened = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined)
+  mockPermission.granted = false
+  mockPermission.canAskAgain = false
+  mockSession.active = true
+  const element = () => <Capture title="Document" change={jest.fn()} />
+  const view = await render(element())
+  await fireEvent.press(screen.getByText('Open permission settings'))
+  expect(opened).toHaveBeenCalledTimes(1)
+  mockSession.active = false
+  await view.rerender(element())
+  mockSession.active = true
+  await view.rerender(element())
+  expect(mockCheck).toHaveBeenCalledTimes(1)
+  expect(mockAsk).not.toHaveBeenCalled()
+  opened.mockRestore()
 })
