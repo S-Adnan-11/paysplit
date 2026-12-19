@@ -24,7 +24,7 @@ import {
 } from './ui'
 import { naira, validDate, activityDate } from './money'
 import { Breakdown, Status } from './results'
-import { csvFile, documentHtml, uniqueRows } from './statement'
+import { csvFile, documentHtml, uniqueRows, matchesExport } from './statement'
 import { shareCopy } from './files'
 
 export function Entries({
@@ -133,6 +133,10 @@ export function Entries({
           <Read state={detail}>
             {(x) => {
               const item = object(x)
+              if (idOf(item) !== picked)
+                return (
+                  <ErrorText value="This record does not match the selection. Refresh activity." />
+                )
               return (
                 <>
                   <Breakdown item={item} />
@@ -146,7 +150,17 @@ export function Entries({
                       onPress={() => open(str(item.splitRunId))}
                     />
                   )}
-                  {related && <Read state={run}>{(r) => <Breakdown item={object(r)} />}</Read>}
+                  {related && (
+                    <Read state={run}>
+                      {(r) =>
+                        idOf(r) === related ? (
+                          <Breakdown item={object(r)} />
+                        ) : (
+                          <ErrorText value="The related split could not be verified." />
+                        )
+                      }
+                    </Read>
+                  )}
                   {!runs && item.status === 'success' && (
                     <Btn
                       title="Share receipt PDF"
@@ -208,13 +222,10 @@ export function Activity() {
       all.push(...batch)
       if (batch.length < 100) break
     }
-    const refs = all.map((r) => str(r.reference)).sort()
-    if (
-      uniqueRows(all).length !== data.count ||
-      all.length !== data.count ||
-      data.references?.some((ref, i) => ref !== refs[i])
-    )
-      throw new InputError('Activity changed. Refresh before exporting.')
+    if (!matchesExport(all, data))
+      throw new InputError(
+        'The records could not be matched to the export. Refresh or use CSV instead.',
+      )
     await shareCopy(
       documentHtml(
         all,

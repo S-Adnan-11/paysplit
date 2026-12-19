@@ -54,3 +54,16 @@ test('storage failure blocks dispatch and a definitive rejection clears the mark
   await expect(paymentGuard(port)('run', send)).rejects.toMatchObject({ status: 422 })
   expect(await port.read()).toBeNull()
 })
+test.each([
+  { status: 'partial' },
+  { status: 'partial', transactions: [] },
+  { status: 'success', transactions: {} },
+  { status: 'partial', transactions: [{ status: 'pending' }] },
+])('an incomplete run stays blocked after restart for %j', async (result) => {
+  const { port } = setup()
+  const send = jest.fn(async () => ({ ...result, id: 'run1' }))
+  await paymentGuard(port)('run', send)
+  expect(await port.read()).toMatchObject({ reference: 'run1' })
+  await expect(paymentGuard(port)('run', send)).rejects.toMatchObject({ kind: 'pending' })
+  expect(send).toHaveBeenCalledTimes(1)
+})

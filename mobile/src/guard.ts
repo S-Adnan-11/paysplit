@@ -2,6 +2,9 @@ import { Failure, idOf, object, str } from './api'
 
 export function settled(value: unknown) {
   const row = object(value)
+  if (row.transactions !== undefined && !Array.isArray(row.transactions)) return false
+  if (row.status === 'partial' && (!Array.isArray(row.transactions) || !row.transactions.length))
+    return false
   return (
     ['success', 'failed', 'reversed', 'partial'].includes(str(row.status)) &&
     (!Array.isArray(row.transactions) ||
@@ -12,7 +15,7 @@ export function settled(value: unknown) {
 }
 
 export function reconcile(marker: Marker, response: unknown) {
-  if (!marker.reference) return false
+  if (!marker.reference || !str(object(response).id)) return false
   return marker.reference === idOf(response) && settled(response)
 }
 

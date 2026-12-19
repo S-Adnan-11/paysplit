@@ -13,7 +13,7 @@ export function csvFile(raw: string) {
     !headers ||
     headers.length < 2 ||
     headers.some((h) => !h.trim()) ||
-    new Set(headers).size !== headers.length ||
+    new Set(headers.map((h) => h.trim().toLowerCase())).size !== headers.length ||
     !items.length ||
     items.length > 5000 ||
     items.some((r) => r.length !== headers.length) ||
@@ -100,4 +100,14 @@ export function uniqueRows(items: Data[]) {
     seen.set(str(row.id), row)
   }
   return [...seen.values()]
+}
+// A count alone cannot detect an insertion replacing a deleted transaction.
+export function matchesExport(records: Data[], exported: { count: number; references?: string[] }) {
+  const refs = exported.references
+  if (!refs?.length || records.length !== exported.count || refs.length !== records.length)
+    return false
+  if (new Set(refs).size !== refs.length || refs.some((r) => !r.trim())) return false
+  if (records.some((r) => !str(r.id)) || uniqueRows(records).length !== records.length) return false
+  const ordered = records.map((r) => str(r.reference)).sort()
+  return [...refs].sort().every((r, i) => r === ordered[i])
 }
