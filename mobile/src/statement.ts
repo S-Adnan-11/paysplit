@@ -30,7 +30,9 @@ export function csvFile(raw: string) {
       : undefined,
     csv:
       '\uFEFF' +
-      Papa.unparse(parsed.data, { escapeFormulae: /^(?:[\t\r\n]|\s*[=+@-](?!\d+(?:\.\d+)?$))/ }),
+      Papa.unparse(parsed.data, {
+        escapeFormulae: /^(?:[\t\r\n]|\s*[=@+]|\s*-(?!\d+(?:\.\d+)?$))/,
+      }),
   }
 }
 export function escapeHtml(value: string) {

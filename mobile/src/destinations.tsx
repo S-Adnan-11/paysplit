@@ -1,11 +1,19 @@
+import { Progress } from './progress'
 import { useEffect, useState } from 'react'
-import { View, Pressable } from 'react-native'
-import { Data, idOf, int, object, Path, rows, str } from './api'
+import { LinearGradient } from 'expo-linear-gradient'
+import { ChevronRight, Wallet, Plus, Search } from 'lucide-react-native'
+import { View, Pressable, ScrollView, useWindowDimensions } from 'react-native'
+import { Data, idOf, int, object, Path, query, rows, str } from './api'
 import { bankLookup, Resolution } from './lookup'
-import { decimal, naira } from './money'
+import { decimal, naira, activityDate } from './money'
 import { useRead, useSession } from './session'
 import {
   Btn,
+  blue,
+  tone,
+  Dots,
+  Empty,
+  Icon,
   Choices,
   ErrorText,
   Field,
@@ -25,8 +33,193 @@ import { amount } from './salary'
 import { Entries } from './activity'
 import { Move } from './payments'
 
-export function Destinations() {
-  const [group, set] = useState('wallets'),
+const accentsByName: Record<string, string> = {
+  green: '#34C759',
+  orange: '#FF9538',
+  blue,
+  purple: '#9250E7',
+  yellow: '#E2B72C',
+  teal: '#16AEA7',
+  pink: '#DD519E',
+  red: '#FF383C',
+}
+function Ledger({ path, kind }: { path: Path; kind: 'all' | 'wallet' | 'beneficiary' }) {
+  const [filter, setFilter] = useState('all'),
+    [search, setSearch] = useState(''),
+    [page, setPage] = useState(1)
+  const data = useRead(
+    query(path, {
+      page,
+      limit: 20,
+      search,
+      ...(kind === 'all' ? { direction: filter } : kind === 'wallet' ? { filter } : {}),
+    }),
+  )
+  return (
+    <>
+      <Field
+        label="Search activity"
+        value={search}
+        onChangeText={(v) => {
+          setSearch(v)
+          setPage(1)
+        }}
+      />
+      {kind !== 'beneficiary' && (
+        <Choices
+          labels={{ in: 'Money In', out: 'Money Out' }}
+          items={kind === 'all' ? ['all', 'in', 'out'] : ['all', 'allocated', 'moved']}
+          value={filter}
+          onChange={(v) => {
+            setFilter(v)
+            setPage(1)
+          }}
+        />
+      )}
+      <Read state={data}>
+        {(x) => {
+          const entries = rows(x, 'transactions')
+          return (
+            <>
+              <Entries grouped data={entries} />
+              {(page > 1 || entries.length === 20) && (
+                <View style={styles.spread}>
+                  <Btn
+                    kind="link"
+                    title="Previous"
+                    disabled={page === 1}
+                    onPress={() => setPage(page - 1)}
+                  />
+                  <T>{page}</T>
+                  <Btn
+                    kind="link"
+                    title="Next"
+                    disabled={entries.length !== 20}
+                    onPress={() => setPage(page + 1)}
+                  />
+                </View>
+              )}
+            </>
+          )
+        }}
+      </Read>
+    </>
+  )
+}
+function WalletCards({ items, open }: { items: Data[]; open: (id: string) => void }) {
+  const width = useWindowDimensions().width - 54,
+    [index, setIndex] = useState(0)
+  return (
+    <>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={width + 16}
+        decelerationRate="fast"
+        style={{ marginRight: -16, flexGrow: 0 }}
+        contentContainerStyle={{ gap: 16, paddingRight: 38 }}
+        onMomentumScrollEnd={(e) =>
+          setIndex(Math.round(e.nativeEvent.contentOffset.x / (width + 16)))
+        }
+      >
+        {items.map((r) => {
+          const balance = int(r.balance),
+            goal = int(r.targetAmount),
+            pct =
+              goal !== undefined && goal > 0 && balance !== undefined && balance >= 0
+                ? Math.floor((balance / goal) * 100)
+                : undefined
+          const color = Object.hasOwn(accentsByName, str(r.accentColor))
+            ? accentsByName[str(r.accentColor)]
+            : blue
+          const created = activityDate(str(r.createdAt))
+          return (
+            <Pressable
+              key={idOf(r)}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ width, opacity: pressed ? 0.75 : 1 })}
+              onPress={() => open(idOf(r))}
+            >
+              <LinearGradient
+                colors={[color + '25', '#FFFFFF']}
+                style={{
+                  flex: 1,
+                  borderRadius: 20,
+                  padding: 13,
+                  gap: 16,
+                  borderWidth: 1,
+                  borderColor: 'white',
+                }}
+              >
+                <View style={styles.row}>
+                  <View style={{ padding: 7, backgroundColor: color, borderRadius: 6 }}>
+                    <Wallet color="white" size={18} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T bold>{label(r)}</T>
+                    <T size={12} color={muted}>
+                      {str(object(r.category).name) || 'Wallet'}
+                    </T>
+                  </View>
+                  <T size={17} bold>
+                    {naira(balance)}
+                  </T>
+                </View>
+                <View style={{ gap: 6 }}>
+                  <View style={styles.spread}>
+                    <T size={12} color={muted}>
+                      {goal ? 'Target · ' + naira(goal) : 'No target set'}
+                    </T>
+                    {pct !== undefined && (
+                      <T size={12} bold>
+                        {pct}%
+                      </T>
+                    )}
+                  </View>
+                  {pct !== undefined && (
+                    <View
+                      accessibilityRole="progressbar"
+                      accessibilityValue={{ min: 0, max: 100, now: Math.min(100, pct) }}
+                      style={{
+                        backgroundColor: '#EDF1EE',
+                        height: 16,
+                        borderRadius: 6,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <View
+                        style={{
+                          height: 16,
+                          width: `${Math.min(100, pct)}%`,
+                          backgroundColor: '#171918',
+                          borderRadius: 6,
+                        }}
+                      />
+                    </View>
+                  )}
+                </View>
+                <View
+                  style={[
+                    styles.spread,
+                    { borderTopWidth: 1, borderColor: '#E7EBEF', paddingTop: 10 },
+                  ]}
+                >
+                  <T size={12} color={muted}>
+                    {created ? 'Created · ' + created.label : ''}
+                  </T>
+                  <T size={12}>View wallet →</T>
+                </View>
+              </LinearGradient>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+      <Dots count={items.length} index={Math.min(items.length - 1, index)} />
+    </>
+  )
+}
+export function Destinations({ start }: { start?: string }) {
+  const [group, set] = useState(start === 'beneficiary' ? 'beneficiaries' : 'wallets'),
     [search, searchFor] = useState(''),
     [page, paginate] = useState(1),
     [filter, filterBy] = useState('all')
@@ -36,30 +229,48 @@ export function Destinations() {
       ? '/wallets'
       : `/beneficiaries?page=${page}&limit=20&status=${filter}&search=${encodeURIComponent(search)}`,
   )
-  const [active, open] = useState<string>(),
+  const [active, open] = useState<string | undefined>(start ? '' : undefined),
     [rule, edit] = useState<Target>()
   const [activity, show] = useState(false)
-  const all = useRead('/wallets/activity', activity)
+  const [searching, toggle] = useState(false)
+  const all = useRead('/wallets/activity', wallet)
   return (
     <Page title="Destination" back={false}>
-      <Choices
-        value={group}
-        items={['wallets', 'beneficiaries']}
-        onChange={(v) => {
-          set(v)
-          searchFor('')
-          paginate(1)
-        }}
-      />
-      <Field
-        label="Search"
-        value={search}
-        onChangeText={(s) => {
-          searchFor(s)
-          paginate(1)
-        }}
-      />
-      {!wallet && (
+      <View style={[styles.row, { justifyContent: 'center', gap: 0 }]}>
+        <Choices
+          accent
+          labels={{ wallets: 'Wallet', beneficiaries: 'Beneficiary' }}
+          value={group}
+          items={['wallets', 'beneficiaries']}
+          onChange={(v) => {
+            set(v)
+            searchFor('')
+            paginate(1)
+          }}
+        />
+        <Icon
+          label="Search destinations"
+          onPress={() => {
+            toggle(!searching)
+            searchFor('')
+            filterBy('all')
+            paginate(1)
+          }}
+        >
+          <Search size={18} color={muted} />
+        </Icon>
+      </View>
+      {searching && (
+        <Field
+          label="Search"
+          value={search}
+          onChangeText={(s) => {
+            searchFor(s)
+            paginate(1)
+          }}
+        />
+      )}
+      {searching && !wallet && (
         <Choices
           value={filter}
           items={['all', 'active', 'paused']}
@@ -69,36 +280,49 @@ export function Destinations() {
           }}
         />
       )}
-      <Btn title={wallet ? 'Create new wallet' : 'Add beneficiary'} onPress={() => open('')} />
+
       <Read state={data}>
         {(x) => {
           const items = rows(x, group).filter(
             (i) => !wallet || label(i).toLowerCase().includes(search.toLowerCase()),
           )
+          if (wallet)
+            return items.length ? (
+              <WalletCards key={search} items={items} open={open} />
+            ) : (
+              <Empty
+                title={search ? 'No matching wallets' : 'No wallets yet'}
+                detail="Create a wallet to set money aside."
+              />
+            )
           return (
-            <View style={styles.box}>
-              {!items.length && <T>No matches here yet.</T>}
+            <View style={{ gap: 12 }}>
+              {!items.length && (
+                <Empty
+                  title="No beneficiaries here"
+                  detail="Check your filters or add a bank account."
+                />
+              )}
               {items.map((i) => (
                 <Pressable
                   key={idOf(i)}
                   accessibilityRole="button"
                   onPress={() => open(idOf(i))}
-                  style={styles.line}
+                  style={[styles.box, styles.row, { padding: 12 }]}
                 >
-                  <View style={{ flex: 1, gap: 4 }}>
+                  <View style={{ flex: 1, gap: 5 }}>
                     <T bold>{label(i)}</T>
-                    <T color={muted}>
-                      {wallet
-                        ? int(i.targetAmount)
-                          ? 'Goal ' + naira(int(i.targetAmount))
-                          : 'No target'
-                        : str(i.bankName) + ' · ••••' + str(i.accountNumber).slice(-4)}
+                    <T size={12} color={muted}>
+                      {str(i.bankName)} · ••••{str(i.accountNumber).slice(-4)}
                     </T>
                   </View>
-                  <T bold>{wallet ? naira(int(i.balance)) : str(i.status)}</T>
+                  <T size={12} color={i.status === 'active' ? tone.success : muted}>
+                    {str(i.status)}
+                  </T>
+                  <ChevronRight size={18} color={muted} />
                 </Pressable>
               ))}
-              {!wallet && (
+              {(items.length >= 20 || page > 1) && (
                 <View style={styles.spread}>
                   <Btn
                     kind="link"
@@ -118,10 +342,30 @@ export function Destinations() {
           )
         }}
       </Read>
-      {wallet && <Btn kind="link" title="All wallet activity" onPress={() => show(true)} />}
+      <View style={{ alignSelf: 'center' }}>
+        <Btn
+          compact
+          icon={<Plus size={18} color="white" />}
+          title={wallet ? 'Create Wallet' : 'Add Beneficiary'}
+          onPress={() => open('')}
+        />
+      </View>
+      {wallet && (
+        <>
+          <View style={styles.spread}>
+            <T bold>Recent Activity</T>
+            <Btn kind="link" title="See all" onPress={() => show(true)} />
+          </View>
+          <View style={[styles.box, { padding: 10, gap: 2 }]}>
+            <Read state={all}>
+              {(x) => <Entries grouped data={rows(x, 'transactions').slice(0, 5)} />}
+            </Read>
+          </View>
+        </>
+      )}
       {activity && (
         <Sheet visible title="Wallet activity" close={() => show(false)}>
-          <Read state={all}>{(x) => <Entries data={x} />}</Read>
+          <Ledger path="/wallets/activity" kind="all" />
         </Sheet>
       )}
       {active !== undefined && !rule && (
@@ -152,8 +396,7 @@ function Destination({
 }) {
   const base = wallet ? '/wallets' : '/beneficiaries'
   const path: Path = `${base}/${id}`
-  const item = useRead(path, !!id),
-    history = useRead(`${path}/transactions`, !!id)
+  const item = useRead(path, !!id)
   const [editing, edit] = useState(!id),
     [confirm, set] = useState(''),
     [move, show] = useState(false)
@@ -207,9 +450,12 @@ function Destination({
               <>
                 {wallet ? (
                   <>
-                    <T size={22} bold>
-                      {naira(int(r.balance))}
-                    </T>
+                    <LinearGradient colors={['#1F6493', '#0F324A']} style={styles.box}>
+                      <T color="white">Wallet balance</T>
+                      <T color="white" size={26} bold>
+                        {naira(int(r.balance))}
+                      </T>
+                    </LinearGradient>
                     <T>
                       Available {naira(int(r.availableBalance))} · Pending{' '}
                       {naira(int(r.pendingBalance))}
@@ -242,7 +488,7 @@ function Destination({
                 <Btn title="View or create split rule" onPress={() => createRule(id)} />
                 <Btn title={'Edit ' + noun} kind="soft" onPress={() => edit(true)} />
                 <T bold>Activity</T>
-                <Read state={history}>{(d) => <Entries data={d} />}</Read>
+                <Ledger path={`${path}/transactions`} kind={wallet ? 'wallet' : 'beneficiary'} />
                 <Btn
                   title={'Delete ' + noun}
                   kind="danger"
@@ -325,11 +571,14 @@ function Form({
     })
   }
   const colors = Array.isArray(accents.data)
-    ? accents.data.map((c) => str(c) || str(object(c).value)).filter(Boolean)
+    ? accents.data
+        .map((c) => str(c) || str(object(c).value))
+        .filter((c) => Object.hasOwn(accentsByName, c))
     : []
   if (done) return <T>Saved. Close and select the destination to continue.</T>
   return (
     <>
+      {!id && <Progress setup index={wallet ? 1 : 2} />}
       {wallet ? (
         <>
           <Field label="Wallet name" maxLength={60} value={name} onChangeText={rename} />
@@ -341,12 +590,33 @@ function Form({
           />
           <Read state={accents}>
             {() => (
-              <Pick
-                label="Accent colour"
-                items={colors.map((c) => ({ id: c, name: c }))}
-                value={accentColor}
-                onChange={tint}
-              />
+              <View style={{ gap: 10 }}>
+                <T>Accent colour {accentColor}</T>
+                <View style={[styles.row, { flexWrap: 'wrap', gap: 0 }]}>
+                  {colors.map((c) => (
+                    <Pressable
+                      key={c}
+                      accessibilityRole="radio"
+                      accessibilityLabel={c}
+                      accessibilityState={{ checked: accentColor === c }}
+                      onPress={() => tint(c)}
+                      style={styles.icon}
+                    >
+                      <View
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 16,
+                          backgroundColor: accentsByName[c],
+                          borderColor: accentColor === c ? tone.navy : 'white',
+                          borderWidth: 3,
+                        }}
+                      />
+                    </Pressable>
+                  ))}
+                  {!colors.length && <T>No colours available. Refresh and try again.</T>}
+                </View>
+              </View>
             )}
           </Read>
         </>

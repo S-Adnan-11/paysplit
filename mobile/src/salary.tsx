@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Share } from 'react-native'
+import { Progress } from './progress'
+import { Share, View } from 'react-native'
 import { router } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import { Data, object, int, str } from './api'
@@ -16,7 +17,15 @@ export function amount(text: string) {
 export function Income() {
   const income = useRead('/setup/income')
   return (
-    <Page title="Salary income source">
+    <Page title="Account Setup">
+      <T bold center size={20}>
+        Configure your Salary Partitions
+      </T>
+      <T center>Set your income, add destinations and choose your first rule.</T>
+      <Progress setup index={0} />
+      <T bold size={16}>
+        Salary Income Source
+      </T>
       <Read state={income}>{(x) => <IncomeForm data={object(x)} />}</Read>
     </Page>
   )
@@ -32,7 +41,7 @@ function IncomeForm({ data }: { data: Data }) {
   const date = /^(?:[1-9]|[12]\d|3[01])$/.test(day) ? payday(Number(day)) : null
   return (
     <>
-      <T>Set the expected amount and usual payday. Only confirmed credits can fund a split.</T>
+      <T>Only confirmed credits can fund a split.</T>
       <Field label="Employer name" value={employer} maxLength={120} onChangeText={setEmployer} />
       <Field
         label="Monthly salary (₦)"
@@ -54,6 +63,7 @@ function IncomeForm({ data }: { data: Data }) {
         </T>
       )}
       <ErrorText value={work.error} />
+      <View style={{ flexGrow: 1 }} />
       <Btn
         title="Save income"
         busy={work.busy}

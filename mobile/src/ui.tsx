@@ -11,12 +11,25 @@ import {
   TextInputProps,
   View,
 } from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
-import { ArrowLeft, Eye, EyeOff, ChevronDown, Check, X } from 'lucide-react-native'
+import { ArrowLeft, Eye, EyeOff, ChevronDown, Check, X, WifiOff, Inbox } from 'lucide-react-native'
 import { Failure, message } from './api'
 import { useSession } from './session'
 
+export const tone = {
+  navy: '#0F324A',
+  neutral: '#5F5F5F',
+  faint: '#EBEBEB',
+  ice: '#EBF6FE',
+  success: '#147838',
+  danger: '#B32730',
+  pending: '#904B00',
+  successFill: '#EFF7F1',
+  mutedFill: '#F5F5F5',
+  dangerFill: '#FFF0F1',
+}
 export const blue = '#33A7F5',
   ink = '#171918',
   muted = '#475467',
@@ -30,7 +43,7 @@ export const styles = StyleSheet.create({
   box: { padding: 16, gap: 12, backgroundColor: 'white', borderRadius: 16 },
   field: {
     backgroundColor: 'white',
-    borderColor: '#e6e7e9',
+    borderColor: tone.faint,
     borderWidth: 1,
     borderRadius: 12,
     minHeight: 50,
@@ -102,12 +115,16 @@ export function Btn({
   onPress,
   busy,
   disabled,
+  compact = false,
+  icon,
   kind = 'primary',
 }: {
   title: string
   onPress: () => void
   busy?: boolean
   disabled?: boolean
+  compact?: boolean
+  icon?: ReactNode
   kind?: 'primary' | 'danger' | 'link' | 'soft'
 }) {
   const plain = kind === 'link'
@@ -120,28 +137,39 @@ export function Btn({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: {
-            primary: blue,
-            link: 'transparent',
-            danger: '#AD2831',
-            soft: '#E6F4FF',
-          }[kind],
-          paddingHorizontal: plain ? 3 : 14,
-          opacity: pressed || disabled ? 0.55 : 1,
+          minHeight: compact ? 40 : 50,
+          flexDirection: 'row',
+          gap: 6,
+          backgroundColor:
+            disabled && !plain
+              ? tone.ice
+              : pressed && kind === 'primary'
+                ? '#2986C4'
+                : {
+                    primary: blue,
+                    link: 'transparent',
+                    danger: '#AD2831',
+                    soft: '#E6F4FF',
+                  }[kind],
+          paddingHorizontal: plain ? 3 : compact ? 10 : 14,
+          opacity: pressed && kind !== 'primary' ? 0.65 : 1,
         },
       ]}
     >
       {busy ? (
         <ActivityIndicator color={ink} />
       ) : (
-        <T
-          center
-          size={plain ? 14 : 16}
-          bold={!plain}
-          color={plain || kind === 'soft' ? link : 'white'}
-        >
-          {title}
-        </T>
+        <>
+          {icon}
+          <T
+            center
+            size={plain || compact ? 14 : 16}
+            bold={!plain}
+            color={disabled || plain || kind === 'soft' ? link : 'white'}
+          >
+            {title}
+          </T>
+        </>
       )}
     </Pressable>
   )
@@ -172,11 +200,17 @@ export function Field({
   secret,
   ...props
 }: TextInputProps & { label: string; error?: string; secret?: boolean }) {
-  const [show, set] = useState(false)
+  const [show, set] = useState(false),
+    [focused, focus] = useState(false)
   return (
     <View style={{ gap: 8 }}>
       <T color="#344054">{label}</T>
-      <View style={styles.field}>
+      <View
+        style={[
+          styles.field,
+          !!error ? { borderColor: tone.danger } : focused ? { borderColor: blue } : null,
+        ]}
+      >
         <TextInput
           accessibilityLabel={label}
           importantForAutofill="noExcludeDescendants"
@@ -193,6 +227,14 @@ export function Field({
             paddingRight: 12,
           }}
           {...props}
+          onFocus={(e) => {
+            focus(true)
+            props.onFocus?.(e)
+          }}
+          onBlur={(e) => {
+            focus(false)
+            props.onBlur?.(e)
+          }}
         />
         {secret && (
           <Icon label={show ? 'Hide value' : 'Show value'} onPress={() => set(!show)}>
@@ -240,36 +282,52 @@ export function Page({
   title,
   children,
   back = true,
+  header,
 }: {
   title?: string
   children: ReactNode
   back?: boolean
+  header?: ReactNode
 }) {
   const { online } = useSession()
   return (
     <SafeAreaView style={styles.page}>
       <KeyboardAvoidingView behavior="height" style={{ flex: 1 }}>
-        {title && (
-          <View style={[styles.row, { paddingHorizontal: back ? 6 : 16, minHeight: 60 }]}>
-            {back && (
-              <Icon
-                label="Back"
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-              >
-                <ArrowLeft color={ink} />
-              </Icon>
-            )}
-            <T bold size={20}>
-              {title}
+        {title &&
+          (back ? (
+            <View style={[styles.row, { paddingHorizontal: 14, minHeight: 72, gap: 14 }]}>
+              <Back onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+              <T bold size={20}>
+                {title}
+              </T>
+            </View>
+          ) : (
+            <View style={{ backgroundColor: 'white', padding: 16 }}>
+              <T center size={16} bold>
+                {title}
+              </T>
+            </View>
+          ))}
+        {header}
+        {!online && (
+          <View
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.row,
+              { padding: 12, backgroundColor: '#FFF2DE', justifyContent: 'center' },
+            ]}
+          >
+            <WifiOff color={tone.pending} size={16} />
+            <T center color={tone.pending}>
+              Offline · Reconnect to send changes
             </T>
           </View>
         )}
-        {!online && (
-          <T center color="#824410">
-            Offline · Changes can’t be sent
-          </T>
-        )}
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <ScrollView
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.body, back && { paddingBottom: 28 }]}
+        >
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -296,20 +354,27 @@ export function Sheet({
         <SafeAreaView
           edges={['bottom']}
           style={{
-            backgroundColor: paper,
+            backgroundColor: 'white',
+            overflow: 'hidden',
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
             maxHeight: '88%',
           }}
         >
-          <View style={[styles.spread, { paddingLeft: 20, paddingTop: 8 }]}>
-            <T bold size={19}>
+          <LinearGradient
+            colors={[tone.ice, 'white']}
+            style={[styles.spread, { padding: 10, paddingBottom: 0 }]}
+          >
+            <View style={{ width: 48 }} />
+            <T center bold size={18}>
               {title}
             </T>
             <Icon label="Close" onPress={close}>
-              <X color={ink} />
+              <View style={common.circle}>
+                <X size={18} color={ink} />
+              </View>
             </Icon>
-          </View>
+          </LinearGradient>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ gap: 14, padding: 18 }}
@@ -335,6 +400,7 @@ export function Pick({
 }) {
   const [open, set] = useState(false),
     [search, filter] = useState('')
+  const filtered = items.filter((i) => i.name.toLowerCase().includes(search.trim().toLowerCase()))
   return (
     <View style={{ gap: 8 }}>
       <T>{label}</T>
@@ -347,41 +413,66 @@ export function Pick({
         <T>{items.find((i) => i.id === value)?.name || 'Select'}</T>
         <ChevronDown color={muted} size={18} />
       </Pressable>
-      <Sheet title={label} visible={open} close={() => set(false)}>
-        {items.length > 8 && <Field label="Search" value={search} onChangeText={filter} />}{' '}
+      <Sheet
+        title={label}
+        visible={open}
+        close={() => {
+          set(false)
+          filter('')
+        }}
+      >
+        {items.length > 8 && <Field label="Search" value={search} onChangeText={filter} />}
         {!items.length && <T>No options available.</T>}
-        {items
-          .filter((i) => i.name.toLowerCase().includes(search.toLowerCase()))
-          .map((i) => (
-            <Pressable
-              key={i.id}
-              style={styles.line}
-              accessibilityRole="button"
-              onPress={() => {
-                onChange(i.id)
-                set(false)
-                filter('')
-              }}
-            >
-              <T bold={value === i.id}>{i.name}</T>
-              {i.id === value && <Check color={blue} />}
-            </Pressable>
-          ))}
+        {!!items.length && !filtered.length && (
+          <T center color={muted}>
+            No matches. Try another search.
+          </T>
+        )}
+        {filtered.map((i) => (
+          <Pressable
+            key={i.id}
+            style={styles.line}
+            accessibilityRole="button"
+            onPress={() => {
+              onChange(i.id)
+              set(false)
+              filter('')
+            }}
+          >
+            <T bold={value === i.id}>{i.name}</T>
+            {i.id === value && <Check color={blue} />}
+          </Pressable>
+        ))}
       </Sheet>
     </View>
   )
 }
 export function Choices({
+  labels,
+  accent = false,
   items,
   value,
   onChange,
 }: {
+  labels?: Record<string, string>
+  accent?: boolean
   items: string[]
   value: string
   onChange: (v: string) => void
 }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        padding: accent ? 6 : 1,
+        backgroundColor: accent ? 'white' : '#F1F1F1',
+        borderWidth: 1,
+        borderColor: accent ? 'white' : '#E6E6E6',
+        borderRadius: accent ? 20 : 12,
+        flexShrink: 1,
+      }}
+    >
       {items.map((i) => (
         <Pressable
           key={i}
@@ -390,11 +481,17 @@ export function Choices({
           onPress={() => onChange(i)}
           style={[
             styles.button,
-            { minHeight: 48, paddingHorizontal: 12, backgroundColor: i === value ? ink : 'white' },
+            {
+              minHeight: accent ? 42 : 38,
+              flexGrow: 1,
+              paddingVertical: 7,
+              paddingHorizontal: accent ? 18 : 8,
+              backgroundColor: i === value ? (accent ? blue : 'white') : 'transparent',
+            },
           ]}
         >
-          <T color={i === value ? 'white' : muted}>
-            {i.charAt(0).toUpperCase() + i.slice(1).replaceAll('_', ' ')}
+          <T center size={accent ? 16 : 14} color={i === value && accent ? 'white' : ink}>
+            {labels?.[i] ?? i.charAt(0).toUpperCase() + i.slice(1).replaceAll('_', ' ')}
           </T>
         </Pressable>
       ))}
@@ -431,7 +528,21 @@ export function Read({
 }) {
   const { online } = useSession()
   if (state.data === undefined && state.isFetching)
-    return <ActivityIndicator accessibilityLabel="Loading" color={blue} />
+    return (
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="Loading"
+        style={styles.box}
+      >
+        {[64, 94, 78].map((width) => (
+          <View
+            key={width}
+            style={{ height: 14, borderRadius: 6, backgroundColor: tone.faint, width: `${width}%` }}
+          />
+        ))}
+      </View>
+    )
   let content: ReactNode
   try {
     if (state.data !== undefined) content = children(state.data)
@@ -450,5 +561,70 @@ export function Read({
         </>
       ) : null}
     </>
+  )
+}
+const common = StyleSheet.create({
+  circle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F4F4F4',
+    borderWidth: 1,
+    borderColor: '#D6EDFD',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})
+export function Back({ onPress }: { onPress: () => void }) {
+  return (
+    <Icon label="Back" onPress={onPress}>
+      <View style={[common.circle, { width: 44, height: 44, borderRadius: 22 }]}>
+        <ArrowLeft size={18} color={ink} />
+      </View>
+    </Icon>
+  )
+}
+export function Empty({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 36, gap: 8 }}>
+      <View
+        style={[
+          common.circle,
+          { width: 58, height: 58, borderRadius: 20, backgroundColor: tone.ice, marginBottom: 8 },
+        ]}
+      >
+        <Inbox color={blue} size={28} />
+      </View>
+      <T bold center size={16}>
+        {title}
+      </T>
+      {detail && (
+        <T center color={muted}>
+          {detail}
+        </T>
+      )}
+    </View>
+  )
+}
+export function Dots({ count, index }: { count: number; index: number }) {
+  if (count < 2) return null
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Card ${index + 1} of ${count}`}
+      style={{ flexDirection: 'row', gap: 3, justifyContent: 'center' }}
+    >
+      {Array.from({ length: Math.min(count, 7) }, (_, i) => (
+        <View
+          key={i}
+          style={{
+            width: i === Math.min(index, 6) ? 30 : 12,
+            height: 4,
+            borderRadius: 5,
+            backgroundColor: i === Math.min(index, 6) ? ink : '#DDD',
+          }}
+        />
+      ))}
+    </View>
   )
 }

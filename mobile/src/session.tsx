@@ -29,7 +29,21 @@ const stored = z.object({
 })
 type Session = z.infer<typeof stored> & { remember: boolean }
 const sessionKey = 'current.v1'
+// Serialize each key so a slow write cannot undo logout or replace a newer draft.
+const writes = new Map<string, Promise<void>>()
 export async function save(key: string, value: unknown) {
+  const previous = writes.get(key)
+  const current = previous
+    ? previous.catch(() => {}).then(() => persist(key, value))
+    : persist(key, value)
+  writes.set(key, current)
+  try {
+    await current
+  } finally {
+    if (writes.get(key) === current) writes.delete(key)
+  }
+}
+async function persist(key: string, value: unknown) {
   try {
     if (value === null) return await secure.deleteItemAsync(key)
     const json = JSON.stringify(value)
@@ -41,6 +55,7 @@ export async function save(key: string, value: unknown) {
 }
 export async function load(key: string): Promise<unknown> {
   try {
+    await writes.get(key)
     const value = await secure.getItemAsync(key)
     return value ? JSON.parse(value) : null
   } catch {
@@ -54,7 +69,10 @@ export function credentials(raw: unknown, remember: boolean, previous?: string):
   try {
     claims = jwtDecode(token)
   } catch {}
-  const id = str(object(data.user).id) || str(claims.sub) || previous
+  const supplied = str(object(data.user).id),
+    subject = str(claims.sub)
+  if (supplied && subject && supplied !== subject) throw new Failure('format')
+  const id = supplied || subject || previous
   const expires =
     typeof claims.exp === 'number' ? claims.exp * 1000 : Date.parse(str(data.expiresAt))
   if (!token || !id || !/^[\w-]{1,96}$/.test(id) || (previous && previous !== id))
@@ -136,16 +154,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [cache],
   )
+  const entering = useRef(false)
   const enter = useCallback(
     async (raw: unknown, remember: boolean, show = false) => {
       const user = credentials(raw, remember, current.current?.id)
       if (current.current) user.remember = current.current.remember && Number.isFinite(user.expires)
       const before = generation.current
-      await save(sessionKey, user.remember ? user : null)
-      if (before.signal.aborted) {
-        await save(sessionKey, null)
-        throw new Failure('stale')
+      if (entering.current) throw new Failure('stale')
+      entering.current = true
+      try {
+        await save(sessionKey, user.remember ? user : null)
+      } finally {
+        entering.current = false
       }
+      if (before.signal.aborted) throw new Failure('stale')
       generation.current.abort()
       generation.current = new AbortController()
       cache.clear()

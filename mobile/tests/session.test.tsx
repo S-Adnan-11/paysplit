@@ -1,5 +1,5 @@
 import { renderHook, waitFor, act } from '@testing-library/react-native'
-import { SessionProvider, useSession, load, save } from '../src/session'
+import { SessionProvider, useSession, credentials, load, save } from '../src/session'
 import { request, Failure } from '../src/api'
 import * as secure from 'expo-secure-store'
 import { AppState } from 'react-native'
@@ -80,4 +80,23 @@ test('secure storage failures are explicit and sanitized', async () => {
   jest.mocked(secure.setItemAsync).mockRejectedValueOnce(Error('device'))
   await expect(load('screen.first')).rejects.toMatchObject({ kind: 'storage' })
   await expect(save('screen.first', 1)).rejects.toMatchObject({ kind: 'storage' })
+})
+test('conflicting user and token identities cannot share local state', () => {
+  const payload = Buffer.from(JSON.stringify({ sub: 'other' })).toString('base64')
+  expect(() => credentials({ token: 'a.' + payload + '.b', user: { id: 'first' } }, true)).toThrow()
+})
+test('logout deletion waits for a delayed write to the same secure key', async () => {
+  let finish!: () => void
+  jest.mocked(secure.setItemAsync).mockImplementationOnce(
+    () =>
+      new Promise<void>((r) => {
+        finish = r
+      }),
+  )
+  const slow = save('screen.first', 1)
+  const clearing = save('screen.first', null)
+  expect(secure.deleteItemAsync).not.toHaveBeenCalled()
+  finish()
+  await Promise.all([slow, clearing])
+  expect(secure.deleteItemAsync).toHaveBeenCalledWith('screen.first')
 })

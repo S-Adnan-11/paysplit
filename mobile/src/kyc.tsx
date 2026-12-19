@@ -1,10 +1,24 @@
+import { View } from 'react-native'
+import { Progress } from './progress'
 import { useState } from 'react'
 import { File } from 'expo-file-system'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { object, str, rows, int, Path } from './api'
 import { useRead, useSession } from './session'
 import { Capture } from './media'
-import { Btn, Choices, ErrorText, Field, InputError, Page, Pick, Read, T, useAction } from './ui'
+import {
+  Btn,
+  Choices,
+  muted,
+  ErrorText,
+  Field,
+  InputError,
+  Page,
+  Pick,
+  Read,
+  T,
+  useAction,
+} from './ui'
 import { list } from './ruleModel'
 export default function Kyc() {
   usePreventScreenCapture()
@@ -74,22 +88,38 @@ export default function Kyc() {
       await call(path, { method: step === 'profile' ? 'PUT' : 'POST', body, timeout: 45000 })
       type('')
       refresh()
+      await status.refetch()
     } finally {
       clear()
     }
   }
   return (
-    <Page title="Identity verification">
-      <T>
-        Use only approved sandbox details. Never upload real identity documents or personal selfies.
-      </T>
+    <Page title="Profile Verification">
       <Read state={status}>
-        {(x) => (
+        {() => (
           <>
-            <T bold size={18}>
-              {str(object(x).status) || 'Status unavailable'}
+            {!pending && ['profile', 'identity', 'liveness'].includes(step) && (
+              <Progress index={['profile', 'identity', 'liveness'].indexOf(step)} />
+            )}
+            <T bold size={16}>
+              {pending
+                ? 'Verification status'
+                : step === 'profile'
+                  ? 'Profile Basics'
+                  : step === 'identity'
+                    ? 'Identity Verification'
+                    : step === 'liveness'
+                      ? 'Biometric Liveness'
+                      : 'Verification status'}
             </T>
-            <T>Current step · {step || 'Check status'}</T>
+            {step === 'profile' && !pending && (
+              <T color={muted}>
+                Select your country of residence and enter your mobile number with its country code.
+              </T>
+            )}
+            {pending || current.status === 'rejected' || !step ? (
+              <T>{str(current.status) || 'Status unavailable'}</T>
+            ) : null}
             {int(current.attemptsRemaining) !== undefined && (
               <T>Attempts remaining · {int(current.attemptsRemaining)}</T>
             )}
@@ -102,7 +132,7 @@ export default function Kyc() {
             <Read state={countries}>
               {(data) => (
                 <Pick
-                  label="Country"
+                  label="Residence Country"
                   value={code}
                   onChange={(v) => {
                     clear()
@@ -118,7 +148,7 @@ export default function Kyc() {
           )}
           {step === 'profile' && (
             <Field
-              label={'Mobile phone ' + str(selected?.dialCode)}
+              label={'Mobile Phone Number ' + str(selected?.dialCode)}
               keyboardType="phone-pad"
               value={phone}
               onChangeText={type}
@@ -127,6 +157,7 @@ export default function Kyc() {
           {step === 'identity' && (
             <>
               <Choices
+                labels={{ nin: 'NIN', bvn: 'BVN', drivers_license: 'Driver’s licence' }}
                 value={method}
                 items={available}
                 onChange={(v) => {
@@ -155,13 +186,23 @@ export default function Kyc() {
               ) : null}
             </>
           )}
+          {step === 'identity' && !available.length && (
+            <T>Choose a supported country to see available identity checks.</T>
+          )}
           {step === 'liveness' && (
             <Capture key={'selfie' + version} title="Liveness check" selfie change={shot} />
           )}
+          <T size={12} color={muted}>
+            Use approved sandbox details only. Never upload real identity documents or personal
+            selfies.
+          </T>
+          <View style={{ flexGrow: 1 }} />
           {['profile', 'identity', 'liveness'].includes(step) && (
             <Btn
-              title="Submit for verification"
-              disabled={!online || current.attemptsRemaining === 0}
+              title={step === 'profile' ? 'Continue' : 'Submit for verification'}
+              disabled={
+                !online || !!status.error || status.isFetching || current.attemptsRemaining === 0
+              }
               busy={work.busy}
               onPress={() => work.run(send)}
             />

@@ -1,10 +1,24 @@
 import { useEffect, useState, useRef } from 'react'
 import { useForm, Controller } from 'react-hook-form'
-import { View, BackHandler } from 'react-native'
+import { View, BackHandler, TextInput, StyleSheet } from 'react-native'
 import { z } from 'zod'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { Failure, int, object, request, str, unwrap, Path } from './api'
-import { Btn, ErrorText, Field, Page, T, Toggle, muted, styles, useAction, InputError } from './ui'
+import {
+  Back,
+  blue,
+  tone,
+  Btn,
+  ErrorText,
+  Field,
+  Page,
+  T,
+  Toggle,
+  muted,
+  styles,
+  useAction,
+  InputError,
+} from './ui'
 import { useSession } from './session'
 
 export const password = z
@@ -17,7 +31,7 @@ export const password = z
 const titles = {
   login: 'Welcome back!',
   signup: 'Create an account',
-  verify: 'Verify your email',
+  verify: 'Check Your Email',
   create: 'Create password',
   forgot: 'Forgot password?',
   resetCode: 'Verify reset code',
@@ -40,6 +54,8 @@ export default function Auth() {
     [remember, toggle] = useState(false),
     [until, untilSet] = useState(0),
     [now, tick] = useState(Date.now)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
   const [feedback, say] = useState('')
   const { control, handleSubmit, reset, getValues } = useForm<Fields>({ defaultValues: empty })
   const setup = useRef(''),
@@ -79,7 +95,12 @@ export default function Auth() {
   async function post(path: Path, body: Record<string, unknown>, token?: string) {
     if (!online) throw new Failure('offline')
     try {
-      const result = object(unwrap(await request(path, { method: 'POST', body, token })))
+      const controller = new AbortController()
+      pending.current = controller
+      const result = object(
+        unwrap(await request(path, { method: 'POST', body, token, signal: controller.signal })),
+      )
+      if (controller.signal.aborted) throw new Failure('stale')
       if (int(result.resendAvailableInSeconds) !== undefined)
         cooldown(int(result.resendAvailableInSeconds))
       return result
@@ -168,44 +189,57 @@ export default function Auth() {
       <Controller
         control={control}
         name={name}
-        render={({ field }) => (
-          <Field
-            label={label}
-            placeholder={placeholder}
-            secret={name === 'password' || name === 'confirm'}
-            editable={!work.busy}
-            keyboardType={
-              name === 'email' ? 'email-address' : name === 'code' ? 'number-pad' : 'default'
-            }
-            maxLength={name === 'code' ? 6 : undefined}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-          />
-        )}
+        render={({ field }) =>
+          name === 'code' ? (
+            <Code value={field.value} onChange={field.onChange} disabled={work.busy} />
+          ) : (
+            <Field
+              label={label}
+              placeholder={placeholder}
+              secret={name === 'password' || name === 'confirm'}
+              editable={!work.busy}
+              keyboardType={name === 'email' ? 'email-address' : 'default'}
+
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )
+        }
       />
     )
   }
   return (
-    <Page>
-      <View style={[styles.row, { justifyContent: 'flex-end', marginTop: 16 }]}>
-        <T>{step === 'login' ? 'Don’t have an account?' : 'Already registered?'}</T>
-        <Btn
-          title={step === 'login' ? 'Sign Up' : 'Login'}
-          disabled={work.busy}
-          kind="link"
-          onPress={() => go(step === 'login' ? 'signup' : 'login', '')}
-        />
-      </View>
-      <View style={{ gap: 6, marginBottom: 24 }}>
-        <T center size={20} bold>
+    <Page key={step}>
+      {step !== 'login' && step !== 'signup' ? (
+        <View style={{ alignSelf: 'flex-start', marginTop: 10, marginBottom: 16 }}>
+          <Back
+            onPress={() => {
+              if (!work.busy)
+                go(step === 'verify' ? 'signup' : step === 'resetCode' ? 'forgot' : 'login')
+            }}
+          />
+        </View>
+      ) : (
+        <View style={[styles.row, { gap: 3, justifyContent: 'flex-end', marginTop: 16 }]}>
+          <T>{step === 'login' ? 'Don’t have an account?' : 'Already registered?'}</T>
+          <Btn
+            title={step === 'login' ? 'Sign Up' : 'Login'}
+            disabled={work.busy}
+            kind="link"
+            onPress={() => go(step === 'login' ? 'signup' : 'login', '')}
+          />
+        </View>
+      )}
+      <View style={{ gap: 6, marginBottom: otp ? 44 : 24 }}>
+        <T center size={otp ? 24 : 20} bold>
           {titles[step]}
         </T>
         <T center color={muted}>
           {otp
             ? 'Enter the six-digit code sent to your email.'
             : step === 'login'
-              ? 'Enter your details, to log in to your account'
+              ? 'Enter your details to log in to your account'
               : creating
                 ? 'Use 8 or more characters with upper and lower case, a number and a symbol.'
                 : step === 'forgot'
@@ -224,7 +258,7 @@ export default function Auth() {
       {(step === 'login' || creating) && input('password', creating ? 'New password' : 'Password')}
       {creating && input('confirm', 'Confirm password')}
       {step === 'login' && (
-        <View style={[styles.spread, { flexWrap: 'wrap' }]}>
+        <View style={[styles.spread, { flexWrap: 'wrap', marginTop: -10 }]}>
           <Toggle label="Remember me" value={remember} onChange={toggle} />
           <Btn
             kind="link"
@@ -235,23 +269,7 @@ export default function Auth() {
         </View>
       )}
       {step === 'login' && (feedback || notice) ? <T>{feedback || notice}</T> : null}
-      <ErrorText value={work.error} />
-      <Btn
-        disabled={!online}
-        busy={work.busy}
-        title={
-          step === 'login'
-            ? 'Login'
-            : step === 'signup'
-              ? 'Sign Up'
-              : step === 'forgot'
-                ? 'Send code'
-                : otp
-                  ? 'Verify'
-                  : titles[step]
-        }
-        onPress={() => void submit()()}
-      />
+
       {otp && (
         <Btn
           kind="link"
@@ -268,6 +286,81 @@ export default function Auth() {
         />
       )}
       {otp && feedback ? <T>{feedback}</T> : null}
+      <View style={{ gap: 8, marginTop: otp ? 52 : 0 }}>
+        <ErrorText value={work.error} />
+        <Btn
+          disabled={!online}
+          busy={work.busy}
+          title={
+            step === 'login'
+              ? 'Login'
+              : step === 'signup'
+                ? 'Sign Up'
+                : step === 'forgot'
+                  ? 'Send code'
+                  : otp
+                    ? 'Verify'
+                    : titles[step]
+          }
+          onPress={() => void submit()()}
+        />
+      </View>
     </Page>
+  )
+}
+function Code({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string
+  onChange: (v: string) => void
+  disabled: boolean
+}) {
+  const [focused, set] = useState(false)
+  return (
+    <View style={{ marginHorizontal: 8 }}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={[styles.row, { gap: 9, justifyContent: 'center' }]}
+      >
+        {Array.from({ length: 6 }, (_, i) => (
+          <View
+            key={i}
+            style={{
+              flex: 1,
+              maxWidth: 50,
+              backgroundColor: 'white',
+              borderColor: focused && i === Math.min(value.length, 5) ? blue : '#E1E8EF',
+              borderWidth: 1,
+              borderRadius: 8,
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 48,
+            }}
+          >
+            <T bold size={18} color={tone.navy}>
+              {value[i] || ''}
+            </T>
+          </View>
+        ))}
+      </View>
+      <TextInput
+        style={[StyleSheet.absoluteFill, { color: 'transparent' }]}
+        accessibilityLabel="Verification code"
+        keyboardType="number-pad"
+        value={value}
+        editable={!disabled}
+        autoComplete="off"
+        importantForAutofill="no"
+        caretHidden
+        selectionColor="transparent"
+        onChangeText={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
+        onFocus={() => set(true)}
+        onBlur={() => set(false)}
+      />
+    </View>
   )
 }

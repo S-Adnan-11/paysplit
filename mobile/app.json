@@ -2,6 +2,7 @@
   "expo": {
     "name": "PaySplit",
     "slug": "paysplit",
+    "icon": "./assets/icon.png",
     "version": "1.0.0",
     "scheme": "paysplit",
     "platforms": ["android"],
@@ -10,6 +11,7 @@
     "android": {
       "package": "dev.sadnan.paysplit",
       "allowBackup": false,
+      "adaptiveIcon": { "foregroundImage": "./assets/mark.png", "backgroundColor": "#33A7F5" },
       "permissions": ["android.permission.INTERNET", "android.permission.CAMERA"],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -38,6 +40,8 @@
       [
         "expo-splash-screen",
         {
+          "image": "./assets/mark.png",
+          "imageWidth": 148,
           "backgroundColor": "#33A7F5"
         }
       ],

@@ -1,5 +1,16 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import {
+  ChevronRight,
+  Landmark,
+  Bell,
+  KeyRound,
+  LogOut,
+  Camera,
+  BadgeCheck,
+  BriefcaseBusiness,
+  UserRound,
+} from 'lucide-react-native'
+import { View, Pressable, Switch } from 'react-native'
 import { File } from 'expo-file-system'
 import { router } from 'expo-router'
 import { usePreventScreenCapture } from 'expo-screen-capture'
@@ -16,7 +27,10 @@ import {
   Sheet,
   styles,
   T,
-  Toggle,
+  blue,
+  muted,
+  tone,
+  Empty,
   useAction,
 } from './ui'
 import { password } from './auth'
@@ -47,7 +61,9 @@ export function Notifications() {
           return (
             <>
               <T>Unread · {int(object(x).unreadCount) ?? 'Unavailable'}</T>
-              {items.length === 0 && <T>No notifications yet</T>}
+              {items.length === 0 && (
+                <Empty title="No notifications yet" detail="Your updates will appear here." />
+              )}
               {items.map((n) => (
                 <View key={idOf(n)} style={styles.box}>
                   <T bold>{str(n.title)}</T>
@@ -107,21 +123,26 @@ function Preferences() {
           )
           return available.length ? (
             available.map(([key, label]) => (
-              <Toggle
-                key={key}
-                label={label}
-                value={!!prefs[key]}
-                onChange={(v) =>
-                  work.run(async () => {
-                    if (!online) throw new InputError('Reconnect before changing preferences.')
-                    await call('/users/me/notification-preferences', {
-                      method: 'PUT',
-                      body: { [channel]: { [key]: v } },
+              <View key={key} style={[styles.spread, { minHeight: 48 }]}>
+                <T>{label}</T>
+                <Switch
+                  accessibilityLabel={label}
+                  trackColor={{ true: blue, false: '#DDD' }}
+                  thumbColor="white"
+                  disabled={!online || work.busy || settings.isFetching}
+                  value={!!prefs[key]}
+                  onValueChange={(v) =>
+                    work.run(async () => {
+                      if (!online) throw new InputError('Reconnect before changing preferences.')
+                      await call('/users/me/notification-preferences', {
+                        method: 'PUT',
+                        body: { [channel]: { [key]: v } },
+                      })
+                      refresh()
                     })
-                    refresh()
-                  })
-                }
-              />
+                  }
+                />
+              </View>
             ))
           ) : (
             <T>Preferences unavailable.</T>
@@ -135,13 +156,15 @@ function Preferences() {
 function Personal({ user, close }: { user: Data; close: () => void }) {
   const { call, refresh, online } = useSession(),
     work = useAction()
+  const kyc = useRead('/kyc/status'),
+    locked = object(kyc.data).status === 'approved'
   const [firstName, first] = useState(str(user.firstName)),
     [lastName, last] = useState(str(user.lastName)),
     [phoneNumber, phone] = useState(str(user.phoneNumber))
   return (
     <>
-      <Field label="First name" value={firstName} onChangeText={first} />
-      <Field label="Last name" value={lastName} onChangeText={last} />
+      <Field editable={!locked} label="First name" value={firstName} onChangeText={first} />
+      <Field editable={!locked} label="Last name" value={lastName} onChangeText={last} />
       <Field
         label="Phone number"
         value={phoneNumber}
@@ -157,7 +180,7 @@ function Personal({ user, close }: { user: Data; close: () => void }) {
           work.run(async () => {
             const body = Object.fromEntries(
               Object.entries({ firstName, lastName, phoneNumber }).filter(
-                ([k, v]) => v.trim() && v !== user[k],
+                ([k, v]) => v.trim() && v !== user[k] && (!locked || k === 'phoneNumber'),
               ),
             )
             if (!Object.keys(body).length) throw new InputError('Enter a change first.')
@@ -221,7 +244,7 @@ export function Profile() {
     [modal, show] = useState(''),
     [photo, attach] = useState<File>(),
     work = useAction()
-  const user = object(object(profile.data).user)
+  const user = object(object(profile.data).user ?? profile.data)
   function close() {
     show('')
     attach(undefined)
@@ -240,31 +263,69 @@ export function Profile() {
       close()
     })
   }
+  function row(title: string, Glyph: typeof Bell, onPress: () => void, danger = false) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [styles.line, { minHeight: 52, opacity: pressed ? 0.55 : 1 }]}
+      >
+        <Glyph size={21} color={danger ? tone.danger : blue} />
+        <View style={{ flex: 1 }}>
+          <T size={16} color={danger ? tone.danger : undefined}>
+            {title}
+          </T>
+        </View>
+        {!danger && <ChevronRight size={17} color={muted} />}
+      </Pressable>
+    )
+  }
   return (
-    <Page title="Profile & Settings">
+    <Page title="Profile">
       <Read state={profile}>
         {() => (
-          <View style={styles.box}>
-            <T bold size={20}>
-              {str(user.firstName)} {str(user.lastName)}
-            </T>
-            <T>{str(user.email)}</T>
-            <Btn kind="soft" title="Personal details" onPress={() => show('Personal details')} />
-          </View>
+          <Pressable
+            style={[styles.box, styles.row]}
+            accessibilityLabel="Personal details"
+            accessibilityRole="button"
+            onPress={() => show('Personal details')}
+          >
+            <View style={{ backgroundColor: tone.ice, padding: 13, borderRadius: 26 }}>
+              <UserRound color={blue} size={24} />
+            </View>
+            <View style={{ gap: 4, flex: 1 }}>
+              <T bold>
+                {[str(user.firstName), str(user.lastName)].filter(Boolean).join(' ') ||
+                  'Personal details'}
+              </T>
+              {!!str(user.email) && <T color={muted}>{str(user.email)}</T>}
+            </View>
+            <ChevronRight size={19} color={muted} />
+          </Pressable>
         )}
       </Read>
-      <View style={styles.box}>
-        <Btn kind="link" title="Profile picture" onPress={() => show('Profile picture')} />
-        <Btn kind="link" title="Identity verification" onPress={() => router.push('/kyc')} />
-        <Btn kind="link" title="Salary income source" onPress={() => router.push('/income')} />
-        <Btn kind="link" title="Security" onPress={() => show('Security')} />
-        <Btn
-          kind="link"
-          title="Notification preferences"
-          onPress={() => show('Notification preferences')}
-        />
+      <T size={16} bold>
+        Main
+      </T>
+      <View style={[styles.box, { paddingVertical: 0, gap: 0 }]}>
+        {row('Account Details', Landmark, () => router.push('/salary'))}
+        {row('Notification Preferences', Bell, () => show('Notification preferences'))}
+        {row('Profile Picture', Camera, () => show('Profile picture'))}
+        {row('Identity Verification', BadgeCheck, () => router.push('/kyc'))}
+        {row('Salary Income Source', BriefcaseBusiness, () => router.push('/income'))}
       </View>
-      <Btn title="Sign out" kind="danger" onPress={() => show('Sign out of PaySplit?')} />
+      <T size={16} bold>
+        Security
+      </T>
+      <View style={[styles.box, { paddingVertical: 0 }]}>
+        {row('Change Password', KeyRound, () => show('Security'))}
+      </View>
+      <T size={16} bold>
+        Actions
+      </T>
+      <View style={[styles.box, { paddingVertical: 0 }]}>
+        {row('Sign out', LogOut, () => show('Sign out of PaySplit?'), true)}
+      </View>
       <Sheet visible={!!modal} title={modal} close={close}>
         {modal === 'Personal details' && <Personal user={user} close={close} />}
         {modal === 'Security' && <Security close={close} />}

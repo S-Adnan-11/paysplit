@@ -1,10 +1,15 @@
-import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { useState, Fragment } from 'react'
+import { Search, SlidersHorizontal, Share, ArrowDownLeft, Send, Split } from 'lucide-react-native'
+import { Pressable, View, TextInput } from 'react-native'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Data, idOf, int, message, object, Path, query, rows, str } from './api'
 import { useSession, useRead } from './session'
 import {
   Btn,
+  Empty,
+  Icon,
+  ink,
+  tone,
   Choices,
   ErrorText,
   Field,
@@ -17,12 +22,20 @@ import {
   useAction,
   muted,
 } from './ui'
-import { naira, validDate } from './money'
-import { Breakdown } from './results'
+import { naira, validDate, activityDate } from './money'
+import { Breakdown, Status } from './results'
 import { csvFile, documentHtml, uniqueRows } from './statement'
 import { shareCopy } from './files'
 
-export function Entries({ data, runs = false }: { data: unknown; runs?: boolean }) {
+export function Entries({
+  data,
+  runs = false,
+  grouped = false,
+}: {
+  data: unknown
+  runs?: boolean
+  grouped?: boolean
+}) {
   const [picked, select] = useState('')
   const [related, open] = useState('')
   const detail = useRead(runs ? `/split-runs/${picked}` : `/transactions/${picked}`, !!picked)
@@ -37,31 +50,77 @@ export function Entries({ data, runs = false }: { data: unknown; runs?: boolean 
   }
   return (
     <>
-      {!items.length && <T>No activity to show.</T>}
-      {items.map((r) => (
-        <Pressable
-          key={idOf(r)}
-          accessibilityRole="button"
-          style={styles.line}
-          onPress={() => {
-            work.setError('')
-            select(idOf(r))
-          }}
-        >
-          <View style={{ flex: 1, gap: 4 }}>
-            <T bold>
-              {str(r.title) || str(r.type) || str(r.trigger) || str(r.reference) || 'Split'}
-            </T>
-            <T color={muted} size={12}>
-              {str(r.createdAt)}
-            </T>
-          </View>
-          <View style={{ maxWidth: '50%' }}>
-            <T bold>{naira(int(r.signedAmount) ?? int(r.amount) ?? int(r.totalAllocated))}</T>
-            <T size={12}>{str(r.status) || 'Status unavailable'}</T>
-          </View>
-        </Pressable>
-      ))}
+      {!items.length && (
+        <Empty
+          title="No activity to show"
+          detail={grouped ? 'Try another filter or date range.' : undefined}
+        />
+      )}
+      {items.map((r, i) => {
+        const when = activityDate(str(r.createdAt)),
+          showMonth =
+            grouped &&
+            when &&
+            (!i || when.group !== activityDate(str(items[i - 1].createdAt))?.group)
+        const amount =
+          r.currency !== undefined && r.currency !== 'NGN'
+            ? undefined
+            : (int(r.signedAmount) ?? int(r.amount) ?? int(r.totalAllocated))
+        const outgoing = (int(r.signedAmount) ?? 0) < 0
+        const Glyph = runs ? Split : outgoing ? Send : ArrowDownLeft
+        return (
+          <Fragment key={idOf(r)}>
+            {showMonth && (
+              <View style={[styles.row, { marginVertical: 8 }]}>
+                <T bold>{when.group}</T>
+                <View style={{ flex: 1, height: 1, backgroundColor: '#E1E1E1' }} />
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.row,
+                { gap: 6, minHeight: 56, paddingVertical: 6, opacity: pressed ? 0.6 : 1 },
+              ]}
+              onPress={() => {
+                work.setError('')
+                select(idOf(r))
+              }}
+            >
+              <View
+                style={{
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 5,
+                  width: 32,
+                  height: 32,
+                  backgroundColor: outgoing ? tone.dangerFill : tone.ice,
+                }}
+              >
+                <Glyph color={outgoing ? tone.danger : tone.navy} size={16} />
+              </View>
+              <View style={{ flex: 1, gap: 3 }}>
+                <T>
+                  {str(r.title) ||
+                    str(r.type) ||
+                    str(r.trigger) ||
+                    str(r.reference) ||
+                    (runs ? 'Split' : 'Transaction')}
+                </T>
+                <T color={muted} size={12}>
+                  {when?.label || str(r.createdAt)}
+                </T>
+              </View>
+              <View style={{ alignItems: 'flex-end', maxWidth: '49%', gap: 2 }}>
+                <T color={outgoing ? tone.danger : ink} bold>
+                  {naira(amount)}
+                </T>
+                <Status value={str(r.status)} />
+              </View>
+            </Pressable>
+          </Fragment>
+        )
+      })}
       {!!picked && (
         <Sheet
           visible
@@ -116,6 +175,8 @@ export function Activity() {
   const [filters, apply] = useState(initial),
     [draft, change] = useState(initial)
   const { call, id, online, active } = useSession()
+  const [exporting, setExporting] = useState(false)
+  const [term, setTerm] = useState('')
   const runs = tab === 'splits',
     work = useAction()
   const path: Path = runs ? '/split-runs' : '/transactions',
@@ -133,6 +194,7 @@ export function Activity() {
       ),
     getNextPageParam: (last, pages) => (last.length === 20 ? pages.length + 1 : undefined),
   })
+  const search = () => apply({ ...filters, search: term.trim() })
   const records = result.data?.pages.flat() ?? []
   async function download(pdf: boolean) {
     const raw = await call(query('/transactions/export', filters), { csv: true, timeout: 45000 })
@@ -171,18 +233,94 @@ export function Activity() {
     )
   }
   return (
-    <Page title="History" back={false}>
-      <Choices items={['transactions', 'splits']} value={tab} onChange={set} />
-      {!runs && (
-        <Btn
-          kind="soft"
-          title="Search and filter"
-          onPress={() => {
-            change(filters)
-            show(true)
-          }}
-        />
-      )}
+    <Page
+      back={false}
+      header={
+        <View
+          style={{ paddingHorizontal: 16, paddingVertical: 14, gap: 12, backgroundColor: 'white' }}
+        >
+          {runs ? (
+            <Btn kind="soft" title="Back to transactions" onPress={() => set('transactions')} />
+          ) : (
+            <>
+              <View style={[styles.field, { minHeight: 42, gap: 8 }]}>
+                <Search size={19} color={muted} />
+                <TextInput
+                  accessibilityLabel="Search transactions"
+                  maxLength={100}
+                  placeholder="Search"
+                  placeholderTextColor={muted}
+                  style={{
+                    flex: 1,
+                    fontSize: 14,
+                    color: ink,
+                    fontFamily: 'Inter_400Regular',
+                    minHeight: 42,
+                  }}
+                  returnKeyType="search"
+                  onSubmitEditing={search}
+                  value={term}
+                  onChangeText={(v) => {
+                    setTerm(v)
+                    if (!v) apply({ ...filters, search: '' })
+                  }}
+                />
+                <Icon
+                  label="Search and filter"
+                  onPress={() => {
+                    work.setError('')
+                    change({ ...filters, search: term.trim() })
+                    show(true)
+                  }}
+                >
+                  <SlidersHorizontal size={18} color={ink} />
+                </Icon>
+              </View>
+              <View style={[styles.spread, { flexWrap: 'wrap' }]}>
+                <Choices
+                  items={['all', 'wallet', 'beneficiary']}
+                  labels={{ wallet: 'Wallets', beneficiary: 'Transfer' }}
+                  value={filters.type}
+                  onChange={(type) => apply({ ...filters, type, search: term.trim() })}
+                />
+                <Btn
+                  title="Export"
+                  icon={<Share color="white" size={16} />}
+                  compact
+                  onPress={() => {
+                    work.setError('')
+                    setExporting(true)
+                  }}
+                />
+              </View>
+              {(!!filters.status ||
+                filters.direction !== 'all' ||
+                !!filters.from ||
+                !!filters.to ||
+                filters.type === 'salary' ||
+                !!filters.search ||
+                term.trim() !== filters.search) && (
+                <T color={muted} size={12}>
+                  {term.trim() !== filters.search
+                    ? 'Press Search on the keyboard to apply your text.'
+                    : 'Filtered · ' +
+                      [
+                        filters.type,
+                        filters.direction,
+                        filters.status,
+                        filters.search,
+                        filters.from,
+                        filters.to,
+                      ]
+                        .filter((v) => v && v !== 'all')
+                        .join(' · ')}
+                </T>
+              )}
+            </>
+          )}
+        </View>
+      }
+    >
       <Sheet title="Filter activity" visible={open} close={() => show(false)}>
         <Field
           label="Search"
@@ -224,19 +362,30 @@ export function Activity() {
                 (draft.to && draft.from > draft.to)
               )
                 throw new InputError('Check the date range.')
+              setTerm(draft.search)
               apply(draft)
               show(false)
             })
           }
         />
+        <Btn
+          title="View split runs"
+          kind="soft"
+          onPress={() => {
+            show(false)
+            set('splits')
+          }}
+        />
         <Btn title="Clear filters" kind="link" onPress={() => change(initial)} />
       </Sheet>
-      <View style={styles.box}>
+      <View style={{ gap: 4 }}>
         {result.isLoading ? (
           <T>Loading activity…</T>
         ) : result.data ? (
           <Entries
             data={records.every((r) => str(r.id)) ? uniqueRows(records) : null}
+            key={tab}
+            grouped
             runs={runs}
           />
         ) : null}
@@ -253,7 +402,13 @@ export function Activity() {
         <Btn title="Refresh" kind="link" disabled={!online} onPress={() => void result.refetch()} />
       </View>
       {!runs && (
-        <>
+        <Sheet
+          title="Export statement"
+          visible={exporting}
+          close={() => {
+            if (!work.busy) setExporting(false)
+          }}
+        >
           <T>Exports use the current filters. Limit 5,000 rows. Only share with a trusted app.</T>
           <Btn
             title="Share statement CSV"
@@ -268,7 +423,7 @@ export function Activity() {
             onPress={() => work.run(() => download(true))}
           />
           <ErrorText value={work.error} />
-        </>
+        </Sheet>
       )}
     </Page>
   )
