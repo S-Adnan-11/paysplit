@@ -306,7 +306,19 @@ export function RuleEditor({
   const existing = list(rules.data, 'rules')
   const previous = existing.find((r) => r.id === form.editing)
   const linked = matchingRule(existing, form.destinationType, form.destination)
+  const [resolveTarget, setResolveTarget] = useState(!!target && !local && !item)
+  if (resolveTarget && rules.data !== undefined && !rules.isFetching && !rules.error) {
+    setResolveTarget(false)
+    if (linked) {
+      try {
+        set(asDraft(linked))
+      } catch {
+        work.setError('Unable to open this rule. Refresh the rule list.')
+      }
+    }
+  }
   const update = (changes: Partial<Draft>) => {
+    setResolveTarget(false)
     set((f) => ({ ...f, ...changes }))
     setSaved(false)
     work.setError('')
@@ -470,7 +482,7 @@ export function RuleEditor({
                     padding: 12,
                     borderRadius: 16,
                     borderWidth: 1,
-                    borderColor: selected ? 'black' : tone.faint,
+                    borderColor: selected ? blue : tone.faint,
                   },
                 ]}
                 onPress={() => {
@@ -489,12 +501,12 @@ export function RuleEditor({
                     borderWidth: 1,
                     borderRadius: 12,
                     padding: 4,
-                    borderColor: selected ? 'black' : '#D7D7D7',
+                    borderColor: selected ? blue : muted,
                   }}
                 >
                   <View
                     style={{
-                      backgroundColor: selected ? 'black' : 'transparent',
+                      backgroundColor: selected ? blue : 'transparent',
                       borderRadius: 7,
                       width: 12,
                       height: 12,
@@ -514,7 +526,16 @@ export function RuleEditor({
                     .map((r) => ({ id: str(r.id), name: label(r) }))
                     .filter((v) => !!v.id)}
                   value={form.destination}
-                  onChange={(destination) => update({ destination })}
+                  onChange={(destination) => {
+                    const found = matchingRule(existing, form.destinationType, destination)
+                    if (found && !form.editing) {
+                      try {
+                        update(asDraft(found))
+                      } catch {
+                        work.setError('Unable to open this rule. Refresh the rule list.')
+                      }
+                    } else update({ destination })
+                  }}
                 />
               ) : (
                 <T>No destinations found. Add a {form.destinationType} first.</T>
