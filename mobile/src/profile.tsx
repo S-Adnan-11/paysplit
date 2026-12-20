@@ -236,7 +236,7 @@ function Personal({ user, close }: { user: Data; close: () => void }) {
   const { call, refresh, online } = useSession(),
     work = useAction()
   const kyc = useRead('/kyc/status'),
-    locked = object(kyc.data).status === 'approved'
+    locked = user.namesLocked === true || object(kyc.data).status === 'approved'
   const [firstName, first] = useState(str(user.firstName)),
     [lastName, last] = useState(str(user.lastName)),
     [phoneNumber, phone] = useState(str(user.phoneNumber))
@@ -327,7 +327,8 @@ export function Profile() {
   const payload = object(profile.data)
   const user = object(payload.user ?? profile.data)
   const accountId = str(user.accountId) || str(payload.accountId)
-  const tier = str(user.tier) || str(payload.tier)
+  const level = user.tier ?? payload.tier
+  const tier = typeof level === 'number' ? 'Tier ' + level : str(level)
   const rawAvatar = str(user.profileImageUrl) || str(payload.profileImageUrl)
   const avatar = /^https:\/\//i.test(rawAvatar) ? rawAvatar : ''
   function close() {
@@ -456,7 +457,12 @@ export function Profile() {
         {row('Sign out', LogOut, () => show('Sign out of PaySplit?'), true)}
       </View>
       <Sheet visible={!!modal} title={modal} close={close}>
-        {modal === 'Personal details' && <Personal user={user} close={close} />}
+        {modal === 'Personal details' && (
+          <Personal
+            user={{ ...user, namesLocked: payload.namesLocked ?? user.namesLocked }}
+            close={close}
+          />
+        )}
         {modal === 'Security' && <Security close={close} />}
         {modal === 'Notification preferences' && <Preferences />}
         {modal === 'Profile picture' && (
