@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useForm, Controller } from 'react-hook-form'
 import { View, BackHandler, Pressable, TextInput, StyleSheet } from 'react-native'
 import { z } from 'zod'
-import { usePreventScreenCapture } from 'expo-screen-capture'
+import { usePrivateScreen } from './capture'
 import { Failure, int, object, request, str, unwrap, Path } from './api'
 import {
   Back,
@@ -53,7 +53,7 @@ export function authTopPadding(top: number, hasBack: boolean) {
   return Math.max(4, (hasBack ? 79 : 73) - top)
 }
 export default function Auth() {
-  usePreventScreenCapture()
+  usePrivateScreen()
   const { top } = useSafeAreaInsets()
   const { online, enter, notice } = useSession()
   const [step, set] = useState<Step>('login'),
