@@ -1,0 +1,73 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.000
+The dashboard shows the current balance and setup progress.
+
+00:00:07.000 --> 00:00:14.000
+Notifications are empty on this sandbox account.
+
+00:00:14.000 --> 00:00:20.000
+Open Destination to see wallets and their savings targets.
+
+00:00:20.000 --> 00:00:27.000
+Rainy Day has a ₦50,000 target. Its balance is still zero.
+
+00:00:27.000 --> 00:00:35.000
+Create a second wallet for a different savings goal.
+
+00:00:35.000 --> 00:00:44.000
+Enter ₦125,000.50. The app groups the digits as you type.
+
+00:00:44.000 --> 00:00:52.000
+Choose a colour and category for the Travel Fund wallet.
+
+00:00:52.000 --> 00:01:00.000
+Save & Create Rule carries the new wallet into the rule editor.
+
+00:01:00.000 --> 00:01:11.000
+Name the rule. Travel Fund is already selected.
+
+00:01:11.000 --> 00:01:21.000
+Switch from a fixed amount to 5% and keep priority 1.
+
+00:01:21.000 --> 00:01:29.000
+Review the paused rule before sending it to PaySplit.
+
+00:01:29.000 --> 00:01:35.000
+The sandbox requires identity verification to save a rule.
+
+00:01:35.000 --> 00:01:44.000
+Save a local draft instead. It cannot move money.
+
+00:01:44.000 --> 00:01:51.000
+Open Split Rules to find the draft on this device.
+
+00:01:51.000 --> 00:01:56.000
+Resume restores the wallet, percentage and name.
+
+00:01:56.000 --> 00:02:03.000
+Open History to review activity.
+
+00:02:03.000 --> 00:02:11.000
+The wallet filter and All both show no transactions.
+
+00:02:11.000 --> 00:02:20.000
+Export uses the current filters. Select the PDF statement.
+
+00:02:20.000 --> 00:02:26.000
+Android has the statement PDF ready to share. Nothing is sent.
+
+00:02:26.000 --> 00:02:40.000
+Return to Destination and start another wallet.
+
+00:02:40.000 --> 00:02:47.000
+Turn on airplane mode and disable Wi-Fi on the emulator.
+
+00:02:47.000 --> 00:02:56.000
+The form keeps the name while the device is offline.
+
+00:02:56.000 --> 00:03:03.000
+Restore connectivity. The name and amount are still here.
+
+00:03:03.000 --> 00:03:08.000
+Close without saving and return to the dashboard.
