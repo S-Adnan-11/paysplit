@@ -3,7 +3,18 @@ import { useEffect, useState } from 'react'
 import { LinearGradient } from 'expo-linear-gradient'
 import { ChevronRight, Wallet, Plus, Search } from 'lucide-react-native'
 import { View, Pressable, ScrollView, useWindowDimensions } from 'react-native'
-import { Data, idOf, int, object, Path, query, rows, str } from './api'
+import {
+  walletPalette as accentsByName,
+  walletColors,
+  Data,
+  idOf,
+  int,
+  object,
+  Path,
+  query,
+  rows,
+  str,
+} from './api'
 import { bankLookup, Resolution } from './lookup'
 import { decimal, naira, activityDate } from './money'
 import { useRead, useSession } from './session'
@@ -33,16 +44,6 @@ import { amount } from './salary'
 import { Entries } from './activity'
 import { Move } from './payments'
 
-const accentsByName: Record<string, string> = {
-  green: '#34C759',
-  orange: '#FF9538',
-  blue,
-  purple: '#9250E7',
-  yellow: '#E2B72C',
-  teal: '#16AEA7',
-  pink: '#DD519E',
-  red: '#FF383C',
-}
 function Ledger({ path, kind }: { path: Path; kind: 'all' | 'wallet' | 'beneficiary' }) {
   const [filter, setFilter] = useState('all'),
     [search, setSearch] = useState(''),
@@ -543,12 +544,13 @@ function Form({
   }
   function submit(rule: boolean) {
     return work.run(async () => {
-      if (
-        !categoryId ||
-        (wallet && (!name.trim() || !accentColor)) ||
-        (!wallet && !id && !matching?.name)
-      )
-        throw new InputError('Complete each required field and check the destination.')
+      if (wallet && !name.trim()) throw new InputError('Enter a wallet name.')
+      if (wallet && !colors?.includes(accentColor))
+        throw new InputError('Choose an available accent colour.')
+      if (!wallet && !id && !bankCode) throw new InputError('Choose a bank.')
+      if (!wallet && !id && !matching.name)
+        throw new InputError('Check the account number and wait for the bank to confirm the name.')
+      if (!categoryId) throw new InputError('Choose a category.')
       const base = wallet ? '/wallets' : '/beneficiaries'
       const body = wallet
         ? {
@@ -572,18 +574,7 @@ function Form({
       else close()
     })
   }
-  const accentItems = Array.isArray(accents.data)
-    ? accents.data
-    : list(
-        object(accents.data).colors ??
-          object(accents.data).accentColors ??
-          object(accents.data).items ??
-          accents.data,
-        'colors',
-      )
-  const colors = accentItems
-    .map((c) => str(c) || str(object(c).value) || str(object(c).name))
-    .filter((c) => Object.hasOwn(accentsByName, c))
+  const colors = walletColors(accents.data)
   if (done) return <T>Saved. Close and select the destination to continue.</T>
   return (
     <>
@@ -593,6 +584,7 @@ function Form({
           <Field label="Wallet name" maxLength={60} value={name} onChangeText={rename} />
           <Field
             label="Target amount (₦, optional)"
+            money
             keyboardType="decimal-pad"
             value={target}
             onChangeText={goal}
@@ -602,14 +594,14 @@ function Form({
               <View style={{ gap: 10 }}>
                 <T>Accent colour {accentColor}</T>
                 <View style={[styles.row, { flexWrap: 'wrap', gap: 0 }]}>
-                  {colors.map((c) => (
+                  {colors?.map((c) => (
                     <Pressable
                       key={c}
                       accessibilityRole="radio"
                       accessibilityLabel={c}
                       accessibilityState={{ checked: accentColor === c }}
                       onPress={() => tint(c)}
-                      style={styles.icon}
+                      style={[styles.icon, { width: '25%' }]}
                     >
                       <View
                         style={{
@@ -623,8 +615,24 @@ function Form({
                       />
                     </Pressable>
                   ))}
-                  {!colors.length && <T>No colours available. Refresh and try again.</T>}
                 </View>
+                {!colors?.length && !accents.error && (
+                  <>
+                    <ErrorText
+                      value={
+                        colors
+                          ? 'The server returned no wallet colours.'
+                          : 'The wallet colour list could not be read.'
+                      }
+                    />
+                    <Btn
+                      title="Retry colours"
+                      kind="link"
+                      disabled={!online || accents.isFetching}
+                      onPress={() => void accents.refetch()}
+                    />
+                  </>
+                )}
               </View>
             )}
           </Read>

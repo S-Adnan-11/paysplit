@@ -16,7 +16,7 @@ import { Image, View, Pressable, Switch } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { File } from 'expo-file-system'
 import { router } from 'expo-router'
-import { usePreventScreenCapture } from 'expo-screen-capture'
+import { usePrivateScreen } from './capture'
 import { Data, idOf, int, object, rows, str } from './api'
 import { useRead, useSession } from './session'
 import {
@@ -317,7 +317,7 @@ function Security({ close }: { close: () => void }) {
   )
 }
 export function Profile() {
-  usePreventScreenCapture()
+  usePrivateScreen()
   const { call, refresh, online, leave } = useSession()
   const profile = useRead('/users/me/profile'),
     [modal, show] = useState(''),

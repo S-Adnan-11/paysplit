@@ -1,4 +1,4 @@
-import { usePreventScreenCapture } from 'expo-screen-capture'
+import { usePrivateScreen } from './capture'
 import { useState } from 'react'
 import { Progress } from './progress'
 import { Share, View } from 'react-native'
@@ -61,6 +61,7 @@ function IncomeForm({ data }: { data: Data }) {
       <Field label="Employer name" value={employer} maxLength={120} onChangeText={setEmployer} />
       <Field
         label="Monthly salary (₦)"
+        money
         keyboardType="decimal-pad"
         value={money}
         onChangeText={setMoney}
@@ -105,7 +106,7 @@ function IncomeForm({ data }: { data: Data }) {
   )
 }
 export function Salary() {
-  usePreventScreenCapture()
+  usePrivateScreen()
   const { online, active } = useSession()
   const salary = useRead('/salary-account'),
     income = useRead('/setup/income'),

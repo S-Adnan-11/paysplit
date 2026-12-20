@@ -150,7 +150,13 @@ export function Move({ walletId, close }: { walletId?: string; close: () => void
       ) : (
         <>
           {walletId && !review && (
-            <Field label="Amount (₦)" keyboardType="decimal-pad" value={text} onChangeText={set} />
+            <Field
+              label="Amount (₦)"
+              money
+              keyboardType="decimal-pad"
+              value={text}
+              onChangeText={set}
+            />
           )}
           {review && (
             <View style={styles.box}>

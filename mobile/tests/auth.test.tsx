@@ -4,7 +4,7 @@ import Auth, { authTopPadding, Code, normalizeCode } from '../src/auth'
 import { Failure, request } from '../src/api'
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }))
 jest.mock('../src/api', () => ({ ...jest.requireActual('../src/api'), request: jest.fn() }))
-jest.mock('expo-screen-capture', () => ({ usePreventScreenCapture: jest.fn() }))
+jest.mock('../src/capture', () => ({ usePrivateScreen: jest.fn() }))
 jest.mock('expo-router', () => ({ router: {} }))
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 52 }),
@@ -207,4 +207,14 @@ test('password recovery OTP uses the same hidden backing input and submits reset
   expect(await screen.findByLabelText('New password')).toBeTruthy()
   expect(send.mock.calls[1][0]).toBe('/auth/password/verify-code')
   expect((send.mock.calls[1][1]?.body as { code: string }).code).toBe('007654')
+})
+
+test('password action follows current masking', async () => {
+  await render(<Auth />)
+  const field = screen.getByLabelText('Password')
+  expect(field.props.secureTextEntry).toBe(true)
+  await fireEvent.press(screen.getByLabelText('Show password'))
+  expect(field.props.secureTextEntry).toBe(false)
+  await fireEvent.press(screen.getByLabelText('Hide password'))
+  expect(field.props.secureTextEntry).toBe(true)
 })

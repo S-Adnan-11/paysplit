@@ -2,7 +2,7 @@ import { View } from 'react-native'
 import { Progress } from './progress'
 import { useState } from 'react'
 import { File } from 'expo-file-system'
-import { usePreventScreenCapture } from 'expo-screen-capture'
+import { usePrivateScreen } from './capture'
 import { object, str, rows, int, Path } from './api'
 import { useRead, useSession } from './session'
 import { Capture } from './media'
@@ -23,7 +23,7 @@ import {
 } from './ui'
 import { list } from './ruleModel'
 export default function Kyc() {
-  usePreventScreenCapture()
+  usePrivateScreen()
   const status = useRead('/kyc/status'),
     salary = useRead('/salary-account'),
     countries = useRead('/kyc/countries')
@@ -134,6 +134,7 @@ export default function Kyc() {
             <Read state={countries}>
               {(data) => (
                 <Pick
+                  searchable
                   label="Residence Country"
                   value={code}
                   onChange={(v) => {
@@ -142,7 +143,13 @@ export default function Kyc() {
                   }}
                   items={rows(data).map((c) => ({
                     id: str(c.code),
-                    name: str(c.name) + ' · ' + str(c.dialCode) + ' · ' + str(c.currency),
+                    name:
+                      countryFlag(str(c.code)) +
+                      str(c.name) +
+                      ' · ' +
+                      str(c.dialCode) +
+                      ' · ' +
+                      str(c.currency),
                   }))}
                 />
               )}
@@ -163,6 +170,7 @@ export default function Kyc() {
                     }}
                   >
                     <T bold color={tone.navy}>
+                      {countryFlag(code)}
                       {str(selected?.dialCode)}
                     </T>
                   </View>
@@ -238,4 +246,10 @@ export default function Kyc() {
       <Btn kind="link" title="Refresh verification" onPress={refresh} />
     </Page>
   )
+}
+
+function countryFlag(code: string) {
+  return /^[A-Z]{2}$/.test(code)
+    ? Array.from(code, (c) => String.fromCodePoint(127397 + c.charCodeAt(0))).join('') + ' '
+    : ''
 }

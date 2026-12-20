@@ -19,7 +19,18 @@ import {
 } from 'react'
 import { AppState } from 'react-native'
 import { z } from 'zod'
-import { Failure, Options, Path, request, retryDelay, retryRead, str, object, unwrap } from './api'
+import {
+  Failure,
+  Options,
+  Path,
+  readModel,
+  request,
+  retryDelay,
+  retryRead,
+  str,
+  object,
+  unwrap,
+} from './api'
 import { Marker, paymentGuard } from './guard'
 
 const stored = z.object({
@@ -324,7 +335,7 @@ export function useRead(path: Path, enabled = true) {
   const { call, id, active, online } = useSession()
   return useQuery({
     queryKey: [id, path],
-    queryFn: ({ signal }) => call(path, { signal }),
+    queryFn: async ({ signal }) => readModel(path, await call(path, { signal })),
     enabled: enabled && !!id && active && online,
   })
 }

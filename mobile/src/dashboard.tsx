@@ -289,7 +289,7 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
     (stats.currency === undefined || stats.currency === 'NGN') &&
     (account.currency === undefined || account.currency === 'NGN')
   const balance = ngn ? (int(account.balance) ?? int(stats.balance)) : undefined,
-    wallets = ngn ? int(stats.walletsTotal) : undefined
+    wallets = ngn ? (int(object(stats.wallets).total) ?? int(stats.walletsTotal)) : undefined
   const key = 'summary.' + id,
     at = salary.dataUpdatedAt || summary.dataUpdatedAt
   useFocusEffect(
@@ -326,8 +326,11 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
     wallets ?? (!online ? cached?.wallets : undefined),
   ]
   const percent = int(object(object(setup.data).progress).percent)
+  const nextRun = str(object(stats.nextSplitRun).date) || str(stats.nextSplitRun)
   const partition = object(ngn ? stats.partition : undefined)
   const setupBody = object(setup.data)
+  const flags = object(setupBody.setupChecklist)
+  const complete = [flags.salaryDateSet, flags.hasWallet, flags.hasBeneficiary, flags.hasSplitRule]
   const checklist = list(setupBody.setupChecklist ?? setupBody, 'steps')
   const actions = [
     { label: 'Salary income source', next: () => router.push('/income') },
@@ -577,9 +580,10 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
                   </View>
                   <View style={{ flex: 1 }}>
                     <T bold>{label}</T>
-                    {!!str(checklist[i]?.title) &&
-                      str(checklist[i]?.title) === label &&
-                      checklist[i]?.completed === true && <T color={tone.success}>Done</T>}
+                    {(complete[i] === true ||
+                      (!!str(checklist[i]?.title) &&
+                        str(checklist[i]?.title) === label &&
+                        checklist[i]?.completed === true)) && <T color={tone.success}>Done</T>}
                   </View>
                   <ChevronRight size={16} color={muted} />
                 </Pressable>
@@ -592,17 +596,12 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
               <Btn compact kind="link" title="See Rules ›" onPress={() => go(3)} />
             </View>
             <Ring
-              wallet={int(partition.wallets)}
-              beneficiary={int(partition.beneficiaries)}
-              remainder={int(partition.remainder)}
+              wallet={int(partition.toWallets) ?? int(partition.wallets)}
+              beneficiary={int(partition.toBeneficiaries) ?? int(partition.beneficiaries)}
+              remainder={int(partition.remaining) ?? int(partition.remainder)}
               hidden={mask}
             />
-            {!!str(stats.nextSplitRun) && (
-              <T>
-                Next expected split ·{' '}
-                {activityDate(str(stats.nextSplitRun))?.label ?? str(stats.nextSplitRun)}
-              </T>
-            )}
+            {!!nextRun && <T>Next expected split · {activityDate(nextRun)?.label ?? nextRun}</T>}
           </View>
           {!mask && (
             <>
