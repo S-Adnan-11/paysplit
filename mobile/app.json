@@ -12,7 +12,7 @@
       "package": "dev.sadnan.paysplit",
       "versionCode": 2,
       "allowBackup": false,
-      "adaptiveIcon": { "foregroundImage": "./assets/mark.png", "backgroundColor": "#33A7F5" },
+      "adaptiveIcon": { "foregroundImage": "./assets/foreground.png", "backgroundColor": "#33A7F5" },
       "permissions": ["android.permission.INTERNET", "android.permission.CAMERA"],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
