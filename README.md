@@ -5,7 +5,7 @@
   <a href="https://paysplit.devs.surf/">Website</a> ·
   <a href="https://github.com/S-Adnan-11/paysplit/releases/latest/download/paysplit.apk">Download APK</a> ·
   <a href="https://github.com/S-Adnan-11/paysplit/releases/latest">Release &amp; checksum</a> ·
-  <a href="https://paysplit.devs.surf/#demo">Watch demo</a> &middot;
+  <a href="https://github.com/S-Adnan-11/paysplit/raw/refs/heads/main/landing/assets/paysplit-demo.mp4">Demo MP4</a> &middot;
   <a href="docs/android.md">Developer guide</a>
 </p>
 <p align="center">
@@ -36,9 +36,9 @@ The sandbox requires identity verification for bank lookup and saving rules, inc
 
 ## Android walkthrough
 
-[![Play the PaySplit walkthrough](landing/assets/walkthrough.jpg)](https://paysplit.devs.surf/#demo)
+[![Download the PaySplit walkthrough](landing/assets/walkthrough.jpg)](https://github.com/S-Adnan-11/paysplit/raw/refs/heads/main/landing/assets/paysplit-demo.mp4)
 
-[Watch the captioned demo](https://paysplit.devs.surf/#demo) &middot; [Open the MP4](https://paysplit.devs.surf/assets/paysplit-demo.mp4) &middot; [GitHub copy](https://github.com/S-Adnan-11/paysplit/raw/refs/heads/main/landing/assets/paysplit-demo.mp4)
+[Download the captioned MP4](https://github.com/S-Adnan-11/paysplit/raw/refs/heads/main/landing/assets/paysplit-demo.mp4) · [View captions](landing/assets/walkthrough.vtt) · [Website player](https://paysplit.devs.surf/#demo)
 
 The 3 minute 8 second walkthrough shows wallet creation, the verification check, local draft recovery, a PDF statement with no transactions and an offline edit. The account has no salary credits or executed splits.
 
