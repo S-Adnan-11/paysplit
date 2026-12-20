@@ -601,7 +601,7 @@ function Form({
                       accessibilityLabel={c}
                       accessibilityState={{ checked: accentColor === c }}
                       onPress={() => tint(c)}
-                      style={styles.icon}
+                      style={[styles.icon, { width: '25%' }]}
                     >
                       <View
                         style={{

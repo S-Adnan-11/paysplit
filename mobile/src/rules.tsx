@@ -1,3 +1,4 @@
+import { groupMoney } from './money'
 import { Progress } from './progress'
 import { useEffect, useState } from 'react'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -354,6 +355,10 @@ export function RuleEditor({
     }
     return payload
   }
+  const saveDraft = async () => {
+    await save(key, draft.parse(form))
+    setSaved(true)
+  }
   async function confirm() {
     const path = form.editing ? (`/split-rules/${form.editing}` as const) : '/split-rules'
     const body = review === 'delete' ? undefined : validate()
@@ -374,6 +379,11 @@ export function RuleEditor({
         body,
       })
     } catch (e) {
+      if (review === 'save' && e instanceof Failure && e.code === 'KYC_REQUIRED') {
+        throw new InputError(
+          'PaySplit requires identity verification to save this rule. Save a draft on this device to continue later.',
+        )
+      }
       show(undefined)
       if (e instanceof Failure && e.status === 409) refresh()
       throw e
@@ -394,7 +404,8 @@ export function RuleEditor({
         <>
           <T bold>{form.name}</T>
           <T>
-            {selected ? label(selected) : form.destinationType} · {form.text}
+            {selected ? label(selected) : form.destinationType} ·{' '}
+            {form.method === 'fixed' ? groupMoney(form.text) : form.text}
             {form.method === 'percentage' ? '%' : ' NGN'} · priority {form.priority}
           </T>
           <T>
@@ -417,11 +428,22 @@ export function RuleEditor({
             }
             onPress={() => work.run(confirm)}
           />
+          {review === 'save' && (!!work.error || saved) && (
+            <Btn
+              kind="soft"
+              disabled={work.busy || saved}
+              title={saved ? 'Saved on this device' : 'Save draft on this device'}
+              onPress={() => work.run(saveDraft)}
+            />
+          )}
           <Btn
             kind="link"
             title="Back to editing"
             disabled={work.busy}
-            onPress={() => show(undefined)}
+            onPress={() => {
+              work.setError('')
+              show(undefined)
+            }}
           />
         </>
       ) : (
@@ -546,12 +568,7 @@ export function RuleEditor({
             kind="soft"
             title={saved ? 'Saved on this device' : 'Save draft on this device'}
             disabled={work.busy}
-            onPress={() =>
-              work.run(async () => {
-                await save(key, draft.parse(form))
-                setSaved(true)
-              })
-            }
+            onPress={() => work.run(saveDraft)}
           />
           {form.editing && (
             <Btn
