@@ -1,5 +1,13 @@
-import { editMoney, groupMoney } from '../src/money'
-import { activityDate, units, naira, instruction, payday, validDate } from '../src/money'
+import {
+  editMoney,
+  groupMoney,
+  activityDate,
+  units,
+  naira,
+  instruction,
+  payday,
+  validDate,
+} from '../src/money'
 test('decimal input keeps kobo and basis points exact', () => {
   expect(units('0.01')).toBe(1)
   expect(units('30,000')).toBe(3000000)

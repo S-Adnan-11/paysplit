@@ -142,7 +142,13 @@ export default function Kyc() {
                   }}
                   items={rows(data).map((c) => ({
                     id: str(c.code),
-                    name: str(c.name) + ' · ' + str(c.dialCode) + ' · ' + str(c.currency),
+                    name:
+                      countryFlag(str(c.code)) +
+                      str(c.name) +
+                      ' · ' +
+                      str(c.dialCode) +
+                      ' · ' +
+                      str(c.currency),
                   }))}
                 />
               )}
@@ -163,6 +169,7 @@ export default function Kyc() {
                     }}
                   >
                     <T bold color={tone.navy}>
+                      {countryFlag(code)}
                       {str(selected?.dialCode)}
                     </T>
                   </View>
