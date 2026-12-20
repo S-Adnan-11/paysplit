@@ -48,3 +48,15 @@ test('PDF needs the same unambiguous transaction references as the CSV', () => {
   ).toBe(false)
   expect(() => csvFile('Date,Amount,reference,Reference\n2026-01-01,100,a,b')).toThrow()
 })
+
+test('a header-only statement requires an empty filtered ledger and cannot become a receipt', () => {
+  const parsed = csvFile(
+    'Reference,Date (WAT),Type,Description,Destination,Category,Status,Direction,Amount (NGN),Fee (NGN),Narration',
+  )
+  expect(parsed.count).toBe(0)
+  expect(matchesExport([], parsed)).toBe(true)
+  expect(matchesExport([row], parsed)).toBe(false)
+  expect(matchesExport([], { count: 0 })).toBe(false)
+  expect(documentHtml([], 'All')).toContain('No transactions matched')
+  expect(() => documentHtml([], 'All', true)).toThrow()
+})

@@ -215,7 +215,7 @@ export function Activity() {
     const data = csvFile(str(raw))
     if (data.count >= 5000)
       throw new InputError('Choose a narrower period. The export reached 5,000 rows.')
-    if (!pdf) return shareCopy(data.csv, false)
+    if (!pdf && data.count) return shareCopy(data.csv, false)
     const all: Data[] = []
     for (let page = 1; page <= 50; page++) {
       const batch = rows(await call(query(path, { ...filters, page, limit: 100 })), key)
@@ -226,6 +226,7 @@ export function Activity() {
       throw new InputError(
         'The records could not be matched to the export. Refresh or use CSV instead.',
       )
+    if (!pdf) return shareCopy(data.csv, false)
     await shareCopy(
       documentHtml(
         all,
