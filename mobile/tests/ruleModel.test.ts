@@ -33,3 +33,18 @@ test('verification and salary activation are distinct', () => {
   expect(eligible({ status: 'pending' }, { status: 'active' })).toBe(false)
   expect(eligible({ status: 'approved' }, { status: 'active' })).toBe(true)
 })
+
+test.each(['wallet', 'beneficiary'] as const)(
+  'linked %s restores the saved rule identity and amount',
+  (destinationType) => {
+    const row = { ...buildRule({ ...form, destinationType }), id: 'saved' }
+    const existing = matchingRule([row], destinationType, form.destination)
+    expect(existing && asDraft(existing)).toMatchObject({
+      editing: 'saved',
+      destinationType,
+      destination: form.destination,
+      text: '30000.00',
+    })
+    expect(matchingRule([row], destinationType, 'other')).toBeUndefined()
+  },
+)
