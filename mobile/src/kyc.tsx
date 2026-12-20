@@ -134,6 +134,7 @@ export default function Kyc() {
             <Read state={countries}>
               {(data) => (
                 <Pick
+                  searchable
                   label="Residence Country"
                   value={code}
                   onChange={(v) => {

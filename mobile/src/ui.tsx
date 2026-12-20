@@ -426,12 +426,14 @@ export function Sheet({
 }
 export type Choice = { id: string; name: string }
 export function Pick({
+  searchable = false,
   label,
   items,
   value,
   onChange,
 }: {
   label: string
+  searchable?: boolean
   items: Choice[]
   value: string
   onChange: (v: string) => void
@@ -445,6 +447,7 @@ export function Pick({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityValue={{ text: items.find((i) => i.id === value)?.name ?? 'Select' }}
         style={[styles.field, styles.spread, { paddingRight: 12 }]}
         onPress={() => set(true)}
       >
@@ -459,7 +462,9 @@ export function Pick({
           filter('')
         }}
       >
-        {items.length > 8 && <Field label="Search" value={search} onChangeText={filter} />}
+        {(searchable || items.length > 8) && (
+          <Field label="Search" value={search} onChangeText={filter} />
+        )}
         {!items.length && <T>No options available.</T>}
         {!!items.length && !filtered.length && (
           <T center color={muted}>
