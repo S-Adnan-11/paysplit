@@ -66,3 +66,8 @@ test('money editing preserves precision, grouping and insertion position', () =>
   expect(editMoney('1,234', '1,9234')).toEqual({ value: '19234', caret: 2 })
   expect(groupMoney('1234.')).toBe('1,234.')
 })
+
+test('rapid edits can arrive before the native field has drawn its separator', () => {
+  expect(editMoney('2,500', '25000')).toEqual({ value: '25000', caret: 6 })
+  expect(editMoney('25,000', '250000')).toEqual({ value: '250000', caret: 7 })
+})

@@ -205,6 +205,7 @@ export function Field({
   const [show, set] = useState(false),
     [focused, focus] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const editSequence = useRef(0)
   const cursor = useRef({ start: 0, end: 0 })
   const subject = /password/i.test(label) ? 'password' : label.toLowerCase()
   return (
@@ -238,10 +239,14 @@ export function Field({
                 accessibilityHint: 'Naira, up to two decimal places',
                 value: groupMoney(props.value ?? ''),
                 onChangeText: (next: string) => {
+                  const revision = ++editSequence.current
                   const { value, caret } = editMoney(groupMoney(props.value ?? ''), next)
                   props.onChangeText?.(value)
                   if (groupMoney(value) !== next)
-                    requestAnimationFrame(() => input.current?.setSelection(caret, caret))
+                    requestAnimationFrame(() => {
+                      if (editSequence.current === revision && input.current?.isFocused())
+                        input.current.setSelection(caret, caret)
+                    })
                 },
               }
             : {})}
@@ -254,6 +259,7 @@ export function Field({
             props.onFocus?.(e)
           }}
           onBlur={(e) => {
+            editSequence.current++
             focus(false)
             props.onBlur?.(e)
           }}

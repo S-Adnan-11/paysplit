@@ -67,6 +67,12 @@ export function groupMoney(value: string) {
   return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (part === undefined ? '' : '.' + part)
 }
 export function editMoney(previous: string, next: string) {
+  if (
+    !next.includes(',') &&
+    next.length > previous.replaceAll(',', '').length &&
+    next.startsWith(previous.replaceAll(',', ''))
+  )
+    return { value: next, caret: groupMoney(next).length }
   let start = 0
   while (start < next.length && previous[start] === next[start]) start++
   let end = next.length,
