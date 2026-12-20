@@ -1,5 +1,5 @@
 import { fetch } from 'expo/fetch'
-import { Failure, request, retryRead, retryDelay, rows } from '../src/api'
+import { readModel, walletColors, Failure, request, retryRead, retryDelay, rows } from '../src/api'
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }))
 const mock = jest.mocked(fetch)
 function reply(status: number, body: string) {
@@ -57,4 +57,27 @@ test.each([
   expect(error).toBeInstanceOf(Failure)
   expect((error as Failure).code).toBe(code)
   expect((error as Failure).message).toContain(snippet)
+})
+
+test('decodes wallet keys and distinguishes empty from invalid lists', () => {
+  expect(
+    walletColors([{ key: 'green', hex: '#22A447' }, { key: 'blue' }, { key: 'green' }]),
+  ).toEqual(['green', 'blue'])
+  expect(walletColors({ colors: ['pink', { value: 'red' }] })).toEqual(['pink', 'red'])
+  expect(walletColors([])).toEqual([])
+  expect(walletColors([{ key: 'constructor' }])).toBeUndefined()
+  expect(walletColors({})).toBeUndefined()
+})
+test('reads the current identity step and saved income', () => {
+  expect(
+    readModel('/kyc/status', {
+      kycStatus: 'pending',
+      currentStep: 'identity',
+      steps: { profile: { countryCode: 'NG' }, identity: { attemptsRemaining: 2 } },
+    }),
+  ).toMatchObject({ status: 'pending', countryCode: 'NG', attemptsRemaining: 2 })
+  expect(readModel('/setup/income', { income: { monthlyAmount: 50000 } })).toEqual({
+    monthlyAmount: 50000,
+  })
+  expect(readModel('/setup/income', { income: null })).toEqual({})
 })

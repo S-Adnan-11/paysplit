@@ -60,3 +60,32 @@ export function activityDate(raw: string) {
   ][Number(month) - 1]
   return { group: name + ' ' + year, label: name.slice(0, 3) + ' ' + Number(number) + ', ' + year }
 }
+
+export function groupMoney(value: string) {
+  if (!/^\d*(?:\.\d*)?$/.test(value)) return value
+  const [whole, part] = value.split('.')
+  return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (part === undefined ? '' : '.' + part)
+}
+export function editMoney(previous: string, next: string) {
+  let start = 0
+  while (start < next.length && previous[start] === next[start]) start++
+  let end = next.length,
+    oldEnd = previous.length
+  while (end > start && oldEnd > start && next[end - 1] === previous[oldEnd - 1]) {
+    end--
+    oldEnd--
+  }
+  if (previous.slice(start, oldEnd) === ',' && end === start && start > 0) {
+    next = next.slice(0, start - 1) + next.slice(start)
+    end--
+  }
+  const inserted = next.slice(start, end)
+  if (inserted.includes(',') && !/^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(next))
+    return { value: next, caret: end }
+  const value = next.replaceAll(',', '')
+  const formatted = groupMoney(value)
+  let count = next.slice(0, end).replaceAll(',', '').length,
+    caret = 0
+  while (count && caret < formatted.length) if (formatted[caret++] !== ',') count--
+  return { value, caret }
+}

@@ -41,7 +41,8 @@ import { RunNow } from './payments'
 
 export type Target = { type: 'wallet' | 'beneficiary'; id: string }
 function Projection({ data, income }: { data: Data; income: unknown }) {
-  const monthly = int(object(income).monthlyAmount) ?? int(data.monthlySalary),
+  const monthly =
+      int(object(income).monthlyAmount) ?? int(data.baselineSalary) ?? int(data.monthlySalary),
     allocated = int(data.totalAllocated),
     remaining = int(data.remainder)
   const pct =
@@ -313,12 +314,19 @@ export function RuleEditor({
     form.destinationType === 'wallet'
       ? list(wallets.data, 'wallets')
       : list(beneficiaries.data, 'beneficiaries')
+  const destinations = form.destinationType === 'wallet' ? wallets : beneficiaries
   const selected = options.find((r) => r.id === form.destination)
   const key = 'draft.v1.' + id
   const canActivate = eligible(kyc.data, salary.data)
   function validate() {
-    if (!selected || !rules.data || (item && !form.editing) || (form.editing && !previous))
-      throw new InputError('Refresh your destinations and rules before continuing.')
+    if (destinations.isFetching || rules.isFetching)
+      throw new InputError('Wait for destinations and rules to load.')
+    if (destinations.error || rules.error || !rules.data)
+      throw new InputError('Retry the failed request before reviewing.')
+    if (!form.destination) throw new InputError('Choose a destination.')
+    if (!selected) throw new InputError('This destination is unavailable. Choose another.')
+    if ((item && !form.editing) || (form.editing && !previous))
+      throw new InputError('Reopen the rule from the updated list.')
     if (linked && linked.id !== form.editing)
       throw new InputError('Edit the existing rule for this destination.')
     if (form.status === 'active' && (!canActivate || selected.status === 'paused'))
@@ -349,20 +357,11 @@ export function RuleEditor({
   async function confirm() {
     const path = form.editing ? (`/split-rules/${form.editing}` as const) : '/split-rules'
     const body = review === 'delete' ? undefined : validate()
-    const checks = await Promise.all([
-      rules.refetch(),
-      salary.refetch(),
-      kyc.refetch(),
-      income.refetch(),
-      (form.destinationType === 'wallet' ? wallets : beneficiaries).refetch(),
-    ])
-    const before = [
-      rules,
-      salary,
-      kyc,
-      income,
-      form.destinationType === 'wallet' ? wallets : beneficiaries,
-    ]
+    const before =
+      review === 'delete'
+        ? [rules]
+        : [rules, destinations, ...(form.status === 'active' ? [salary, kyc, income] : [])]
+    const checks = await Promise.all(before.map((query) => query.refetch()))
     if (
       checks.some((v, i) => v.error || JSON.stringify(v.data) !== JSON.stringify(before[i].data))
     ) {
@@ -483,12 +482,23 @@ export function RuleEditor({
               </Pressable>
             )
           })}
-          <Pick
-            label="Destination"
-            items={options.map((r) => ({ id: str(r.id), name: label(r) })).filter((v) => !!v.id)}
-            value={form.destination}
-            onChange={(destination) => update({ destination })}
-          />
+          <Read state={rules}>{() => null}</Read>
+          <Read state={destinations}>
+            {() =>
+              options.length ? (
+                <Pick
+                  label="Destination"
+                  items={options
+                    .map((r) => ({ id: str(r.id), name: label(r) }))
+                    .filter((v) => !!v.id)}
+                  value={form.destination}
+                  onChange={(destination) => update({ destination })}
+                />
+              ) : (
+                <T>No destinations found. Add a {form.destinationType} first.</T>
+              )
+            }
+          </Read>
           {linked && linked.id !== form.editing && (
             <Btn
               kind="soft"
@@ -504,6 +514,7 @@ export function RuleEditor({
           <Field
             label={form.method === 'fixed' ? 'Amount (₦)' : 'Percentage (%)'}
             value={form.text}
+            money={form.method === 'fixed'}
             keyboardType="decimal-pad"
             maxLength={24}
             onChangeText={(text) => update({ text })}

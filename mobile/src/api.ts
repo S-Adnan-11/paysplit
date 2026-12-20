@@ -186,3 +186,42 @@ export function idOf(x: unknown) {
   if (!/^[a-zA-Z0-9_-]{1,96}$/.test(value)) throw new Failure('format')
   return value
 }
+
+export function readModel(path: Path, value: unknown) {
+  const data = object(value)
+  if (path === '/setup/income' && Object.hasOwn(data, 'income')) return object(data.income)
+  if (path === '/kyc/status') {
+    const steps = object(data.steps)
+    return {
+      ...data,
+      status: data.kycStatus ?? data.status,
+      countryCode: object(steps.profile).countryCode ?? data.countryCode,
+      attemptsRemaining:
+        object(steps[str(data.currentStep)]).attemptsRemaining ?? data.attemptsRemaining,
+    }
+  }
+  return value
+}
+
+export const walletPalette: Record<string, string> = {
+  green: '#22A447',
+  orange: '#F5582A',
+  purple: '#8B3DF5',
+  blue: '#4BA3F2',
+  red: '#E5484D',
+  yellow: '#F5B82A',
+  teal: '#14B8A6',
+  pink: '#EC4899',
+}
+export function walletColors(value: unknown) {
+  const data = object(value)
+  const items = Array.isArray(value) ? value : (data.colors ?? data.accentColors ?? data.items)
+  if (!Array.isArray(items)) return undefined
+  const colors = new Set<string>()
+  for (const item of items) {
+    const entry = object(item)
+    const key = str(item) || str(entry.key) || str(entry.value) || str(entry.name)
+    if (Object.hasOwn(walletPalette, key)) colors.add(key)
+  }
+  return items.length && !colors.size ? undefined : Array.from(colors)
+}

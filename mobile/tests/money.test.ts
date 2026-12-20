@@ -1,3 +1,4 @@
+import { editMoney, groupMoney } from '../src/money'
 import { activityDate, units, naira, instruction, payday, validDate } from '../src/money'
 test('decimal input keeps kobo and basis points exact', () => {
   expect(units('0.01')).toBe(1)
@@ -47,4 +48,13 @@ test('history groups by Lagos date and never silently guesses a timezone', () =>
   })
   expect(activityDate('2025-02-29')).toBeUndefined()
   expect(activityDate('2026-02-21T11:10:10')).toBeUndefined()
+})
+
+test('money editing preserves precision, grouping and insertion position', () => {
+  expect(groupMoney('1250000.50')).toBe('1,250,000.50')
+  expect(editMoney('', '1,250,000.50')).toEqual({ value: '1250000.50', caret: 12 })
+  expect(editMoney('500', '5000')).toEqual({ value: '5000', caret: 5 })
+  expect(editMoney('50,000', '50000')).toEqual({ value: '5000', caret: 1 })
+  expect(editMoney('1,234', '1,9234')).toEqual({ value: '19234', caret: 2 })
+  expect(groupMoney('1234.')).toBe('1,234.')
 })

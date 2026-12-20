@@ -1,4 +1,5 @@
-import { ReactNode, useRef, useState } from 'react'
+import { groupMoney, editMoney } from './money'
+import { ComponentRef, ReactNode, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -198,10 +199,14 @@ export function Field({
   label,
   error,
   secret,
+  money,
   ...props
-}: TextInputProps & { label: string; error?: string; secret?: boolean }) {
+}: TextInputProps & { label: string; error?: string; secret?: boolean; money?: boolean }) {
   const [show, set] = useState(false),
     [focused, focus] = useState(false)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const cursor = useRef({ start: 0, end: 0 })
+  const subject = /password/i.test(label) ? 'password' : label.toLowerCase()
   return (
     <View style={{ gap: 8 }}>
       <T color="#344054">{label}</T>
@@ -212,6 +217,7 @@ export function Field({
         ]}
       >
         <TextInput
+          ref={input}
           accessibilityLabel={label}
           importantForAutofill="noExcludeDescendants"
           autoCorrect={false}
@@ -227,6 +233,22 @@ export function Field({
             paddingRight: 12,
           }}
           {...props}
+          {...(money
+            ? {
+                accessibilityHint: 'Naira, up to two decimal places',
+                value: groupMoney(props.value ?? ''),
+                onChangeText: (next: string) => {
+                  const { value, caret } = editMoney(groupMoney(props.value ?? ''), next)
+                  props.onChangeText?.(value)
+                  if (groupMoney(value) !== next)
+                    requestAnimationFrame(() => input.current?.setSelection(caret, caret))
+                },
+              }
+            : {})}
+          onSelectionChange={(event) => {
+            cursor.current = event.nativeEvent.selection
+            props.onSelectionChange?.(event)
+          }}
           onFocus={(e) => {
             focus(true)
             props.onFocus?.(e)
@@ -237,8 +259,18 @@ export function Field({
           }}
         />
         {secret && (
-          <Icon label={show ? 'Hide value' : 'Show value'} onPress={() => set(!show)}>
-            {show ? <EyeOff size={22} color={muted} /> : <Eye size={22} color={muted} />}
+          <Icon
+            label={(show ? 'Hide ' : 'Show ') + subject}
+            onPress={() => {
+              const { start, end } = cursor.current
+              set(!show)
+              if (focused)
+                requestAnimationFrame(() => {
+                  if (input.current?.isFocused()) input.current.setSelection(start, end)
+                })
+            }}
+          >
+            {show ? <Eye size={22} color={muted} /> : <EyeOff size={22} color={muted} />}
           </Icon>
         )}
       </View>
