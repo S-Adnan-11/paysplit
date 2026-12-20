@@ -190,6 +190,7 @@ export function idOf(x: unknown) {
 export function readModel(path: Path, value: unknown) {
   const data = object(value)
   if (path === '/setup/income' && Object.hasOwn(data, 'income')) return object(data.income)
+  if (path === '/users/me/notification-preferences') return data.preferences ?? data
   if (path === '/setup/progress') return data.onboarding ?? data
   if (path === '/kyc/status') {
     const steps = object(data.steps)

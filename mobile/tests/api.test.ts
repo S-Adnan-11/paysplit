@@ -86,3 +86,10 @@ test('setup progress follows the onboarding envelope', () => {
   const onboarding = { progress: { percent: 40 }, setupChecklist: { salaryDateSet: true } }
   expect(readModel('/setup/progress', { onboarding })).toEqual(onboarding)
 })
+
+test('notification preferences preserve false and separate channels', () => {
+  const preferences = { email: { salaryReceived: true }, sms: { salaryReceived: false } }
+  expect(readModel('/users/me/notification-preferences', { preferences, topics: {} })).toEqual(
+    preferences,
+  )
+})
