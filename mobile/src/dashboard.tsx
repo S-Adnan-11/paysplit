@@ -329,6 +329,8 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
   const nextRun = str(object(stats.nextSplitRun).date) || str(stats.nextSplitRun)
   const partition = object(ngn ? stats.partition : undefined)
   const setupBody = object(setup.data)
+  const flags = object(setupBody.setupChecklist)
+  const complete = [flags.salaryDateSet, flags.hasWallet, flags.hasBeneficiary, flags.hasSplitRule]
   const checklist = list(setupBody.setupChecklist ?? setupBody, 'steps')
   const actions = [
     { label: 'Salary income source', next: () => router.push('/income') },
@@ -578,9 +580,10 @@ export default function Dashboard({ go }: { go: (n: number, start?: string) => v
                   </View>
                   <View style={{ flex: 1 }}>
                     <T bold>{label}</T>
-                    {!!str(checklist[i]?.title) &&
-                      str(checklist[i]?.title) === label &&
-                      checklist[i]?.completed === true && <T color={tone.success}>Done</T>}
+                    {(complete[i] === true ||
+                      (!!str(checklist[i]?.title) &&
+                        str(checklist[i]?.title) === label &&
+                        checklist[i]?.completed === true)) && <T color={tone.success}>Done</T>}
                   </View>
                   <ChevronRight size={16} color={muted} />
                 </Pressable>
