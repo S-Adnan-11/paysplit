@@ -36,11 +36,11 @@ The sandbox requires identity verification for bank lookup and saving rules, inc
 
 ## Android walkthrough
 
-[![Download the PaySplit walkthrough](landing/assets/walkthrough.jpg)](https://github.com/S-Adnan-11/paysplit/raw/refs/heads/main/landing/assets/paysplit-demo.mp4)
+https://github.com/user-attachments/assets/9a530fe2-4475-449c-9ab5-0bbff1b5b9e9
+
+The walkthrough video shows wallet creation, the verification check, local draft recovery, a PDF statement with no transactions, and an offline edit. The account has no salary credits or executed splits.
 
 [Download the captioned MP4](https://github.com/S-Adnan-11/paysplit/raw/refs/heads/main/landing/assets/paysplit-demo.mp4) · [View captions](landing/assets/walkthrough.vtt) · [Website player](https://paysplit.devs.surf/#demo)
-
-The 3 minute 8 second walkthrough shows wallet creation, the verification check, local draft recovery, a PDF statement with no transactions and an offline edit. The account has no salary credits or executed splits.
 
 ## Develop locally
 
